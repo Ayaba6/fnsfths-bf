@@ -10,6 +10,7 @@ const LIENS = [
   { name: "Annuaire", to: "/annuaire" },
   { name: "Boutique", to: "/boutique" },
   { name: "Vérifier", to: "/verifier" },
+  { name: "Foire 2026", to: "/foire-nagreongo-2026" },
   { name: "À propos", to: "/a-propos" },
   { name: "Contact", to: "/contact" },
 ]

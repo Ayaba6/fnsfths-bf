@@ -26,6 +26,7 @@ export default function PublicFooter() {
             <li><Link to="/annuaire" className="hover:text-white">Annuaire officiel</Link></li>
             <li><Link to="/boutique" className="hover:text-white">Produits labellisés</Link></li>
             <li><Link to="/verifier" className="hover:text-white">Vérifier une carte de membre</Link></li>
+            <li><Link to="/foire-nagreongo-2026" className="hover:text-white">Foire de Nagréongo 2026</Link></li>
             <li><Link to="/a-propos" className="hover:text-white">À propos</Link></li>
             <li><Link to="/contact" className="hover:text-white">Adhérer / Nous contacter</Link></li>
           </ul>

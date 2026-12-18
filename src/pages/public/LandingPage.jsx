@@ -360,6 +360,38 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ===== Événement : foire de Nagréongo ===== */}
+      <section className="px-6 pb-28">
+        <Reveal>
+          <Link to="/foire-nagreongo-2026" className="group relative mx-auto block max-w-7xl overflow-hidden rounded-[2.5rem] bg-foret-950">
+            <video
+              className="absolute inset-0 h-full w-full object-cover opacity-60 transition duration-700 group-hover:scale-105 group-hover:opacity-75"
+              src="/foire/videos/ambiance.mp4"
+              poster="/foire/videos/ambiance.jpg"
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="none"
+              aria-hidden="true"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-foret-950 via-foret-950/70 to-transparent" />
+            <div className="relative px-8 py-16 md:px-14 md:py-24">
+              <span className="inline-flex items-center gap-2 rounded-full bg-or-400 px-3 py-1 text-xs font-bold uppercase tracking-wider text-foret-950">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-foret-950" /> Retour en images
+              </span>
+              <h2 className="mt-5 max-w-2xl font-serif text-4xl font-bold leading-tight text-white md:text-6xl">
+                Foire des tradipraticiens et herboristes
+              </h2>
+              <p className="mt-4 text-lg text-or-200">Nagréongo · 7 – 12 décembre 2026</p>
+              <span className="mt-8 inline-flex items-center gap-2 font-semibold text-white">
+                Photos et vidéos de l'événement <ArrowRight size={18} className="transition group-hover:translate-x-2" />
+              </span>
+            </div>
+          </Link>
+        </Reveal>
+      </section>
+
       <Parcours />
 
       {/* ===== Vérification + boutique ===== */}

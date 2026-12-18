@@ -10,6 +10,7 @@ const About = lazy(() => import("../pages/public/About"))
 const Contact = lazy(() => import("../pages/public/Contact"))
 const Boutique = lazy(() => import("../pages/public/Boutique"))
 const Verifier = lazy(() => import("../pages/public/Verifier"))
+const Foire = lazy(() => import("../pages/public/foire/Foire"))
 const MentionsLegales = lazy(() => import("../pages/public/MentionsLegales"))
 const NotFound = lazy(() => import("../pages/public/NotFound"))
 const Login = lazy(() => import("../pages/auth/Login"))
@@ -56,6 +57,7 @@ export default function AppRoutes() {
           <Route path="/boutique" element={<Boutique />} />
           <Route path="/verifier" element={<Verifier />} />
           <Route path="/verifier/:numero" element={<Verifier />} />
+          <Route path="/foire-nagreongo-2026" element={<Foire />} />
           <Route path="/a-propos" element={<About />} />
           <Route path="/contact" element={<Contact />} />
           <Route path="/mentions-legales" element={<MentionsLegales />} />
