@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from "react"
 import { useParams, Link } from "react-router-dom"
 import { supabase } from "../../services/supabase"
+import { urlSignee } from "../../lib/storage"
 import { useReactToPrint } from "react-to-print"
 import { ArrowLeft, Printer, ShieldCheck, Loader2 } from "lucide-react"
 import CarteFNSTHS from "../../components/ui/CarteFNSTHS"
@@ -36,7 +37,9 @@ export default function CartePDF() {
         .single()
 
       if (!error && data) {
-        setPraticiens(data)
+        // Photo privée : URL signée temporaire, compatible impression
+        const photo = data.photo ? await urlSignee(data.photo) : null
+        setPraticiens({ ...data, photo })
       }
       setLoading(false)
     }
@@ -81,7 +84,7 @@ export default function CartePDF() {
         {/* Badge de statut sécurisé */}
         <div className="flex items-center gap-2 sm:self-auto self-start pl-11 sm:pl-0">
           <span className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full flex items-center gap-1.5 ${
-            praticien.statut === 'actif'
+            praticien.statut === 'certifie'
               ? 'bg-green-50 text-green-700 border border-green-200' 
               : 'bg-amber-50 text-amber-700 border border-amber-200'
           }`}>

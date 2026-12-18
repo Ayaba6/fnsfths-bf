@@ -1,180 +1,117 @@
-import { useState } from "react"
-import { useNavigate } from "react-router-dom"
-import { login, getUserRole } from "../../services/authService"
-import { Mail, Lock, Loader2, AlertCircle } from "lucide-react"
-
-/* 🚨 ASSURE-TOI QUE LE CHEMIN VERS TON LOGO EST CORRECT */
-import logoImage from "../../assets/logo.JPG";
+import { useEffect, useState } from "react"
+import { Link, useLocation, useNavigate } from "react-router-dom"
+import { Mail, Lock, ArrowLeft, Eye, EyeOff, ShieldCheck } from "lucide-react"
+import { supabase } from "../../services/supabase"
+import { useAuth } from "../../context/AuthContext"
+import { ROLES } from "../../lib/constants"
+import { Alerte, Spinner } from "../../components/ui/kit"
+import logo from "../../assets/logo-trans.png"
+import heroImage from "../../assets/hero-medicine.jpg"
 
 export default function Login() {
+  const { user, role, loading: authLoading } = useAuth()
+  const navigate = useNavigate()
+  const location = useLocation()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
-  const [error, setError] = useState("")
+  const [voir, setVoir] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [erreur, setErreur] = useState(location.state?.erreur || "")
+  const [info, setInfo] = useState("")
+  const [mode, setMode] = useState("connexion")
 
-  const navigate = useNavigate()
+  useEffect(() => {
+    document.title = "Espace membre · FNSFTHS-BF"
+  }, [])
 
-  const handleLogin = async (e) => {
-    e.preventDefault()
-    if (!email || !password) {
-      setError("Veuillez remplir tous les champs.")
-      return
+  // Déjà connecté : redirection vers son espace
+  useEffect(() => {
+    if (!authLoading && user && role && ROLES[role]) {
+      navigate(location.state?.depuis || ROLES[role].base, { replace: true })
     }
+  }, [authLoading, user, role, navigate, location.state])
 
+  const connexion = async (e) => {
+    e.preventDefault()
+    setErreur("")
     setLoading(true)
-    setError("")
-
-    try {
-      const { data, error: loginError } = await login(email, password)
-      if (loginError) throw loginError
-
-      const user = data?.user
-      if (!user) throw new Error("Utilisateur introuvable")
-
-      const { data: roleData, error: roleError } = await getUserRole(user.id)
-      if (roleError || !roleData) {
-        throw new Error("Erreur lors de la récupération de votre rôle.")
-      }
-
-      const role = roleData.role?.trim()
-      const organisation_id = roleData.organisation_id
-
-      localStorage.setItem("user", JSON.stringify({
-        id: user.id,
-        role,
-        organisation_id
-      }))
-
-      const routes = {
-        admin_federation: "/admin",
-        reseau: "/reseau",
-        association: "/association"
-      }
-
-      navigate(routes[role] || "/")
-
-    } catch (err) {
-      setError(err.message === "Invalid login credentials" 
-        ? "Identifiants ou mot de passe incorrects." 
-        : err.message
-      )
-    } finally {
-      setLoading(false)
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
+    setLoading(false)
+    if (error) {
+      setErreur(error.message === "Invalid login credentials" ? "E-mail ou mot de passe incorrect." : "Connexion impossible pour le moment. Réessayez.")
     }
   }
 
+  const oubli = async (e) => {
+    e.preventDefault()
+    setErreur("")
+    setLoading(true)
+    await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: `${window.location.origin}/parametres`,
+    })
+    setLoading(false)
+    // Message identique que le compte existe ou non (pas d'énumération des comptes)
+    setInfo("Si un compte existe pour cette adresse, un lien de réinitialisation vient d'être envoyé.")
+  }
+
   return (
-    <div className="relative flex justify-center items-center min-h-screen bg-gradient-to-br from-green-950 via-green-900 to-slate-900 p-4 overflow-hidden">
-      
-      {/* Style CSS pour neutraliser le fond blanc/jaune de l'autofill du navigateur */}
-      <style>{`
-        input:-webkit-autofill,
-        input:-webkit-autofill:hover, 
-        input:-webkit-autofill:focus,
-        input:-webkit-autofill:active {
-          -webkit-text-fill-color: #ffffff !important;
-          -webkit-box-shadow: 0 0 0 30px rgba(0, 0, 0, 0.25) inset !important;
-          transition: background-color 5000s ease-in-out 0s;
-        }
-      `}</style>
-
-      {/* Éléments décoratifs lumineux en arrière-plan */}
-      <div className="absolute -top-32 -left-32 w-96 h-96 bg-green-500/20 rounded-full blur-3xl pointer-events-none"></div>
-      <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-emerald-600/20 rounded-full blur-3xl pointer-events-none"></div>
-
-      {/* CARTE AVEC EFFET VITRÉ (GLASSMORPHISM) */}
-      <div className="relative z-10 bg-white/10 backdrop-blur-xl p-8 sm:p-10 w-full max-w-md rounded-[2.5rem] border border-white/20 shadow-2xl space-y-6 text-white">
-        
-        {/* LOGO & REPERES VISUELS */}
-        <div className="flex flex-col items-center space-y-3 text-center">
-          <div className="p-3 bg-white/90 rounded-2xl shadow-inner">
-            <img 
-              src={logoImage} 
-              alt="Logo FNSTHS/BF" 
-              className="w-24 h-auto object-contain mix-blend-multiply"
-            />
-          </div>
-          <div className="space-y-1">
-            <h1 className="text-xl font-serif font-bold tracking-tight text-white">
-              Portail F.N.S.F.T.H.S / BF
-            </h1>
-            <p className="text-[11px] text-green-200/80 font-medium max-w-xs uppercase tracking-wider">
-              Fédération Nationale Sans Frontière des Tradipraticiens et Herboristes de Santé
-            </p>
+    <div className="grid min-h-screen lg:grid-cols-2">
+      <div className="relative hidden overflow-hidden bg-foret-950 lg:block">
+        <img src={heroImage} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" />
+        <div className="absolute inset-0 bg-gradient-to-t from-foret-950 via-foret-950/60 to-foret-950/30" />
+        <div className="relative flex h-full flex-col justify-between p-12 text-white">
+          <Link to="/" className="inline-flex items-center gap-2 text-sm text-foret-200 hover:text-white"><ArrowLeft size={16} /> Retour au site</Link>
+          <div>
+            <p className="surtitre text-or-300">Plateforme officielle</p>
+            <h1 className="mt-4 max-w-md font-serif text-4xl font-bold leading-tight">Gérez les membres, les cotisations et les documents de la fédération.</h1>
+            <p className="mt-4 flex items-center gap-2 text-sm text-foret-200"><ShieldCheck size={16} className="text-or-300" /> Accès réservé aux responsables habilités</p>
           </div>
         </div>
+      </div>
 
-        {/* MESSAGES D'ERREUR */}
-        {error && (
-          <div className="bg-red-500/25 backdrop-blur-md border border-red-500/40 text-red-100 text-sm p-3.5 rounded-2xl flex items-start gap-2.5 animate-fadeIn">
-            <AlertCircle size={18} className="shrink-0 mt-0.5 text-red-400" />
-            <span>{error}</span>
-          </div>
-        )}
+      <div className="flex items-center justify-center bg-stone-50 px-6 py-12">
+        <div className="w-full max-w-sm">
+          <Link to="/" className="mb-8 inline-flex items-center gap-2 text-sm text-stone-500 hover:text-foret-900 lg:hidden"><ArrowLeft size={16} /> Retour au site</Link>
+          <img src={logo} alt="FNSFTHS-BF" className="h-16 w-16 object-contain" />
+          <h2 className="mt-6 font-serif text-3xl font-bold text-foret-950">{mode === "connexion" ? "Espace membre" : "Mot de passe oublié"}</h2>
+          <p className="mt-1 text-sm text-stone-500">
+            {mode === "connexion" ? "Bureau national, réseaux et associations." : "Recevez un lien de réinitialisation par e-mail."}
+          </p>
 
-        {/* FORMULAIRE DE CONNEXION */}
-        <form onSubmit={handleLogin} className="space-y-4">
-          
-          {/* CHAMP EMAIL */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-green-200 uppercase tracking-wider block">
-              Adresse Email
+          <form onSubmit={mode === "connexion" ? connexion : oubli} className="mt-8 space-y-4">
+            <label className="block">
+              <span className="etiquette">Adresse e-mail</span>
+              <div className="relative">
+                <Mail size={17} className="absolute left-3.5 top-3 text-stone-400" />
+                <input type="email" required autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="champ pl-10" placeholder="nom@exemple.com" />
+              </div>
             </label>
-            <div className="flex items-center border border-white/20 rounded-2xl px-3.5 bg-black/20 focus-within:ring-2 focus-within:ring-green-400 focus-within:border-green-400 focus-within:bg-black/30 transition-all">
-              <Mail size={18} className="text-green-300 shrink-0" />
-              <input
-                type="email"
-                required
-                className="p-3 bg-transparent outline-none w-full text-sm placeholder-white/40 text-white"
-                placeholder="nom@exemple.com"
-                value={email}
-                disabled={loading}
-                onChange={e => setEmail(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* CHAMP MOT DE PASSE */}
-          <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-green-200 uppercase tracking-wider block">
-              Mot de passe
-            </label>
-            <div className="flex items-center border border-white/20 rounded-2xl px-3.5 bg-black/20 focus-within:ring-2 focus-within:ring-green-400 focus-within:border-green-400 focus-within:bg-black/30 transition-all">
-              <Lock size={18} className="text-green-300 shrink-0" />
-              <input
-                type="password"
-                required
-                className="p-3 bg-transparent outline-none w-full text-sm placeholder-white/40 text-white"
-                placeholder="••••••••"
-                value={password}
-                disabled={loading}
-                onChange={e => setPassword(e.target.value)}
-              />
-            </div>
-          </div>
-
-          {/* BOUTON SOUMISSION */}
-          <button 
-            type="submit"
-            disabled={loading}
-            className="w-full bg-yellow-500 hover:bg-yellow-400 active:bg-yellow-600 disabled:opacity-60 text-green-950 font-bold p-3.5 rounded-2xl text-sm shadow-lg shadow-yellow-500/20 flex items-center justify-center gap-2 transition-all mt-4 cursor-pointer"
-          >
-            {loading ? (
-              <>
-                <Loader2 size={16} className="animate-spin text-green-950" />
-                <span>Vérification du compte...</span>
-              </>
-            ) : (
-              <span>Se connecter à mon espace</span>
+            {mode === "connexion" && (
+              <label className="block">
+                <span className="etiquette">Mot de passe</span>
+                <div className="relative">
+                  <Lock size={17} className="absolute left-3.5 top-3 text-stone-400" />
+                  <input type={voir ? "text" : "password"} required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="champ px-10" />
+                  <button type="button" onClick={() => setVoir(!voir)} className="absolute right-3 top-2.5 p-0.5 text-stone-400 hover:text-stone-600" aria-label={voir ? "Masquer" : "Afficher"}>
+                    {voir ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </label>
             )}
-          </button>
+            <Alerte>{erreur}</Alerte>
+            <Alerte type="succes">{info}</Alerte>
+            <button disabled={loading} className="btn-primaire w-full py-3">
+              {loading ? <Spinner /> : mode === "connexion" ? "Se connecter" : "Envoyer le lien"}
+            </button>
+          </form>
 
-        </form>
-        
-        {/* FOOTER DISCRET */}
-        <p className="text-center text-[11px] text-green-200/60 font-medium pt-2">
-          Burkina Faso • Santé Globale & Traditionnelle
-        </p>
+          <button
+            onClick={() => { setMode(mode === "connexion" ? "oubli" : "connexion"); setErreur(""); setInfo("") }}
+            className="mt-6 text-sm font-semibold text-foret-700 hover:text-foret-900"
+          >
+            {mode === "connexion" ? "Mot de passe oublié ?" : "← Revenir à la connexion"}
+          </button>
+        </div>
       </div>
     </div>
   )

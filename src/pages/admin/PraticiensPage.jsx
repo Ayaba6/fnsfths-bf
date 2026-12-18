@@ -1,180 +1,258 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
+import {
+  Users, Search, Plus, Eye, Send, BadgeCheck, Ban, Undo2, Trash2, Wallet, CreditCard, FileText, Download,
+} from "lucide-react"
 import { supabase } from "../../services/supabase"
-import { Eye, Search, X, Trash2 } from "lucide-react"
+import { useAuth } from "../../context/AuthContext"
+import { REGIONS_BF, STATUTS_PRATICIEN, MODES_PAIEMENT, formatDate, formatFCFA } from "../../lib/constants"
+import { urlSignee } from "../../lib/storage"
+import { EnTetePage, Chargement, Vide, StatutBadge, Modale, Avatar, Alerte } from "../../components/ui/kit"
+import PraticienForm from "../../components/modal/PraticienForm"
+import PaiementForm from "../../components/modal/PaiementForm"
 
-const REGIONS_BF = [
-  "Boucle du Mouhoun", "Cascades", "Centre", "Centre-Est", "Centre-Nord", 
-  "Centre-Ouest", "Centre-Sud", "Est", "Hauts-Bassins", "Nord", 
-  "Plateau-Central", "Sahel", "Sud-Ouest"
-]
+function exporterCSV(lignes) {
+  const entetes = ["Numéro", "Nom", "Prénom", "Téléphone", "Région", "Spécialité", "Statut", "Inscription"]
+  const cellule = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`
+  const csv = [entetes, ...lignes.map((p) => [
+    p.numero_adherent, p.nom, p.prenom, p.telephone, p.region, p.specialite,
+    STATUTS_PRATICIEN[p.statut]?.label || p.statut, formatDate(p.created_at),
+  ])].map((l) => l.map(cellule).join(";")).join("\n")
+  const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }))
+  const a = document.createElement("a")
+  a.href = url
+  a.download = `praticiens-${new Date().toISOString().slice(0, 10)}.csv`
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
-export default function PraticiensPage() {
-  const [praticiens, setPraticiens] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
-  const [filter, setFilter] = useState("all")
-  const [regionFilter, setRegionFilter] = useState("all")
-  const [selected, setSelected] = useState(null)
-
-  const fetchData = async () => {
-    setLoading(true)
-    try {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-
-      const { data: profile } = await supabase
-        .from("users")
-        .select("role, organisation_id")
-        .eq("id", user.id)
-        .maybeSingle()
-
-      let query = supabase.from("praticiens").select("*").neq("statut", "supprime")
-      if (profile?.role === "association") query = query.eq("association_id", profile.organisation_id)
-      if (profile?.role === "reseau") query = query.eq("reseau_id", profile.organisation_id)
-
-      const { data, error } = await query.order("created_at", { ascending: false })
-      if (!error) setPraticiens(data || [])
-    } catch (err) { console.error("Erreur :", err) } finally { setLoading(false) }
+function Document({ label, source }) {
+  const ouvrir = async () => {
+    const url = await urlSignee(source)
+    if (url) window.open(url, "_blank", "noopener")
   }
+  if (!source) return <span className="text-xs text-stone-400">{label} : non fourni</span>
+  return (
+    <button onClick={ouvrir} className="btn-secondaire btn-sm"><FileText size={14} /> {label}</button>
+  )
+}
 
-  const supprimerPraticien = async (id) => {
-    if (!window.confirm("Êtes-vous sûr de vouloir supprimer ce praticien ?")) return;
-    const { error } = await supabase.from("praticiens").update({ statut: 'supprime' }).eq("id", id);
-    if (error) {
-      alert("Erreur lors de la suppression : " + error.message);
-    } else {
-      setPraticiens(prev => prev.filter(p => p.id !== id));
-      if (selected?.id === id) setSelected(null);
-    }
-  }
+function Detail({ praticien, role, onAction, onEncaisser }) {
+  const [paiements, setPaiements] = useState(null)
+  useEffect(() => {
+    supabase.from("paiements").select("*").eq("praticien_id", praticien.id).order("created_at", { ascending: false })
+      .then(({ data }) => setPaiements(data || []))
+  }, [praticien.id])
 
-  const updateStatut = async (id, nouveauStatut) => {
-    setPraticiens(prev => prev.map(p => p.id === id ? { ...p, statut: nouveauStatut } : p));
-    if (selected && selected.id === id) setSelected(prev => ({ ...prev, statut: nouveauStatut }));
-    
-    const { error } = await supabase.from("praticiens").update({ statut: nouveauStatut }).eq("id", id);
-    if (error) {
-        alert("Erreur lors de la mise à jour");
-        fetchData(); 
-    }
-  }
-
-  useEffect(() => { fetchData() }, [])
-
-  const filtered = praticiens.filter((p) => {
-    const matchSearch = `${p.nom} ${p.prenom} ${p.numero_adherent || ""}`.toLowerCase().includes(search.toLowerCase())
-    const matchStatus = filter === "all" ? true : p.statut === filter
-    const matchRegion = regionFilter === "all" ? true : (p.region || "").toLowerCase() === regionFilter.toLowerCase()
-    return matchSearch && matchStatus && matchRegion
-  })
+  const p = praticien
+  const admin = role === "admin_federation"
+  const ligne = (label, val) => (
+    <div className="flex justify-between gap-4 border-b border-stone-100 py-2.5 text-sm">
+      <span className="text-stone-500">{label}</span><span className="text-right font-medium text-stone-800">{val || "—"}</span>
+    </div>
+  )
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-7xl mx-auto">
-      <h1 className="text-2xl font-bold text-gray-900">👨‍⚕️ Gestion des Praticiens</h1>
-
-      <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <div className="flex items-center border border-gray-300 rounded-lg px-3 bg-gray-50">
-          <Search size={16} className="text-gray-400" />
-          <input className="p-2 bg-transparent outline-none w-full text-sm" placeholder="Rechercher..." value={search} onChange={(e) => setSearch(e.target.value)} />
+    <div className="space-y-6">
+      <div className="flex items-center gap-4">
+        <Avatar photo={p.photo} nom={p.nom} prenom={p.prenom} taille="h-20 w-20" texte="text-xl" />
+        <div>
+          <p className="font-serif text-2xl font-bold text-foret-950">{p.nom} {p.prenom}</p>
+          <p className="font-mono text-sm text-stone-500">{p.numero_adherent}</p>
+          <div className="mt-1.5"><StatutBadge statut={p.statut} table={STATUTS_PRATICIEN} /></div>
         </div>
-        <select className="p-2 border border-gray-300 rounded-lg text-sm bg-white" value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="all">Tous les statuts</option>
-          <option value="en_attente">En attente</option>
-          <option value="certifie">Certifiés</option>
-          <option value="suspendu">Suspendus</option>
-        </select>
-        <select className="p-2 border border-gray-300 rounded-lg text-sm bg-white" value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)}>
-          <option value="all">Toutes les régions</option>
-          {REGIONS_BF.map((r) => <option key={r} value={r}>{r}</option>)}
-        </select>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-        <table className="w-full text-sm text-left">
-          <thead className="bg-gray-50 text-gray-600 uppercase text-xs">
-            <tr>
-              <th className="p-4">Photo</th>
-              <th className="p-4">Identité</th>
-              <th className="p-4">N° Adhérent</th>
-              <th className="p-4">Région</th>
-              <th className="p-4">Statut</th>
-              <th className="p-4 text-center">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {filtered.map(p => (
-              <tr key={p.id} className="hover:bg-gray-50">
-                <td className="p-4">
-                  <div className="w-10 h-10 rounded-full bg-gray-200 overflow-hidden border border-gray-300 flex items-center justify-center">
-                    {p.photo ? <img src={p.photo} alt="miniature" className="w-full h-full object-cover" /> : <span className="text-[10px] text-gray-500">N/A</span>}
-                  </div>
-                </td>
-                <td className="p-4 font-semibold">{p.nom} {p.prenom}</td>
-                <td className="p-4 font-mono text-indigo-600">{p.numero_adherent}</td>
-                <td className="p-4">{p.region}</td>
-                <td className="p-4"><StatusBadge statut={p.statut} /></td>
-                <td className="p-4 text-center flex justify-center gap-2">
-                  <button onClick={() => setSelected(p)} className="p-1.5 hover:bg-gray-200 rounded-lg text-gray-600"><Eye size={16} /></button>
-                  <button onClick={() => supprimerPraticien(p.id)} className="p-1.5 hover:bg-red-100 rounded-lg text-red-500"><Trash2 size={16} /></button>
-                </td>
-              </tr>
+      <div className="grid gap-x-8 md:grid-cols-2">
+        <div>
+          {ligne("Téléphone", p.telephone)}
+          {ligne("E-mail", p.email)}
+          {ligne("Date de naissance", p.date_naissance && formatDate(p.date_naissance))}
+          {ligne("Profession", p.profession)}
+        </div>
+        <div>
+          {ligne("Région", p.region)}
+          {ligne("Commune / secteur", p.secteur)}
+          {ligne("Spécialités", p.specialite)}
+          {ligne("Personne à prévenir", [p.contact_urgence, p.contact_urgence_tel].filter(Boolean).join(" · "))}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Document label="CNIB recto" source={p.cni_recto} />
+        <Document label="CNIB verso" source={p.cni_verso} />
+      </div>
+
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <p className="text-xs font-bold uppercase tracking-wider text-stone-500">Paiements</p>
+          <button onClick={onEncaisser} className="btn-secondaire btn-sm"><Wallet size={14} /> Encaisser</button>
+        </div>
+        {paiements === null ? null : paiements.length === 0 ? (
+          <p className="rounded-xl bg-stone-50 px-4 py-3 text-sm text-stone-500">Aucun paiement enregistré.</p>
+        ) : (
+          <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 text-sm">
+            {paiements.map((pa) => (
+              <li key={pa.id} className="flex items-center justify-between px-4 py-2.5">
+                <span>{pa.libelle} {pa.annee || ""} <span className="text-xs text-stone-400">· {MODES_PAIEMENT[pa.mode]} · {formatDate(pa.created_at)}</span></span>
+                <span className={`font-semibold ${pa.statut === "annule" ? "text-stone-400 line-through" : ""}`}>{formatFCFA(pa.montant)}</span>
+              </li>
             ))}
-          </tbody>
-        </table>
+          </ul>
+        )}
       </div>
 
-      {selected && (
-        <div className="fixed inset-0 bg-gray-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => setSelected(null)}>
-          <div className="bg-white w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="px-6 py-4 border-b flex justify-between items-center bg-gray-50/50">
-              <h2 className="font-bold text-gray-900 text-lg">Détails du Praticien</h2>
-              <button onClick={() => setSelected(null)} className="p-2 hover:bg-gray-200 rounded-full transition-colors"><X size={20} /></button>
-            </div>
-            
-            <div className="p-8 grid md:grid-cols-2 gap-8">
-              <div className="space-y-6">
-                <div>
-                  <h3 className="text-2xl font-black text-gray-900 uppercase">{selected.nom} {selected.prenom}</h3>
-                  <div className="mt-2"><StatusBadge statut={selected.statut} /></div>
-                </div>
-                <div className="space-y-3 text-sm">
-                  <p className="flex justify-between border-b pb-2"><span className="text-gray-500">N° Agrément</span> <span className="font-bold text-indigo-600">{selected.numero_adherent || "N/A"}</span></p>
-                  <p className="flex justify-between border-b pb-2"><span className="text-gray-500">Téléphone</span> <span className="font-medium">{selected.telephone || "Non renseigné"}</span></p>
-                  <p className="flex justify-between border-b pb-2"><span className="text-gray-500">Région</span> <span className="font-medium">{selected.region}</span></p>
-                  <p className="flex justify-between border-b pb-2"><span className="text-gray-500">Commune</span> <span className="font-medium">{selected.commune || "Non renseignée"}</span></p>
-                  <div className="border-b pb-2">
-                    <span className="text-gray-500 block mb-1">Spécialités</span>
-                    <p className="font-medium">{selected.specialite || "Aucune"}</p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex flex-col items-center justify-center">
-                <div className="w-32 h-32 bg-gray-100 rounded-full overflow-hidden border-4 border-gray-50 flex items-center justify-center shadow-md mb-4">
-                  {selected.photo ? (
-                    <img src={selected.photo} alt="Praticien" className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="text-gray-400 text-xs">Photo</span>
-                  )}
-                </div>
-                <div className="flex gap-3 mt-4">
-                  <button onClick={() => updateStatut(selected.id, "certifie")} className="bg-green-600 text-white px-5 py-2 rounded-lg text-sm font-bold hover:bg-green-700 transition-colors shadow-sm">Certifier</button>
-                  <button onClick={() => updateStatut(selected.id, "suspendu")} className="bg-red-600 text-white px-5 py-2 rounded-lg text-sm font-bold hover:bg-red-700 transition-colors shadow-sm">Suspendre</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-5">
+        {admin && p.statut !== "certifie" && <button onClick={() => onAction("certifie")} className="btn-primaire"><BadgeCheck size={16} /> Certifier</button>}
+        {admin && p.statut === "certifie" && <Link to={`/admin/praticiens/carte/${p.id}`} className="btn-or"><CreditCard size={16} /> Carte de membre</Link>}
+        {admin && p.statut === "certifie" && <button onClick={() => onAction("suspendu")} className="btn-secondaire text-red-600"><Ban size={16} /> Suspendre</button>}
+        {admin && p.statut === "suspendu" && <button onClick={() => onAction("certifie")} className="btn-secondaire"><Undo2 size={16} /> Réactiver</button>}
+        {(admin || role === "reseau") && ["en_attente", "transmis_federation"].includes(p.statut) && (
+          <button onClick={() => onAction("rejete")} className="btn-secondaire text-red-600"><Ban size={16} /> Rejeter</button>
+        )}
+        {role === "association" && ["en_attente", "rejete"].includes(p.statut) && (
+          <button onClick={() => onAction("transmis_federation")} className="btn-primaire"><Send size={16} /> Transmettre à la fédération</button>
+        )}
+        {(admin || (role === "association" && ["en_attente", "rejete"].includes(p.statut))) && (
+          <button onClick={() => onAction("supprime")} className="btn-fantome ml-auto text-red-600"><Trash2 size={16} /> Retirer</button>
+        )}
+      </div>
     </div>
   )
 }
 
-function StatusBadge({ statut }) {
-  const config = {
-    certifie: "bg-green-50 text-green-700 border-green-200",
-    en_attente: "bg-amber-50 text-amber-700 border-amber-200",
-    suspendu: "bg-red-50 text-red-700 border-red-200"
-  };
-  return <span className={`px-2 py-1 rounded-full text-[10px] font-bold border ${config[statut] || 'bg-gray-100'}`}>{statut?.replace('_', ' ').toUpperCase()}</span>
+export default function PraticiensPage() {
+  const { role } = useAuth()
+  const [praticiens, setPraticiens] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [erreur, setErreur] = useState("")
+  const [params] = useSearchParams()
+  const [recherche, setRecherche] = useState(params.get("q") || "")
+  useEffect(() => { if (params.get("q")) setRecherche(params.get("q")) }, [params])
+  const [statut, setStatut] = useState("")
+  const [region, setRegion] = useState("")
+  const [selection, setSelection] = useState(null)
+  const [creation, setCreation] = useState(false)
+  const [encaissement, setEncaissement] = useState(null)
+
+  // Le périmètre (association, réseau, national) est appliqué par la base (RLS)
+  const charger = useCallback(async () => {
+    setLoading(true)
+    const { data, error } = await supabase.from("praticiens").select("*").neq("statut", "supprime").order("created_at", { ascending: false })
+    if (error) setErreur(error.message)
+    setPraticiens(data || [])
+    setLoading(false)
+  }, [])
+  useEffect(() => { charger() }, [charger])
+
+  const compteurs = useMemo(() => praticiens.reduce((acc, p) => ({ ...acc, [p.statut]: (acc[p.statut] || 0) + 1 }), {}), [praticiens])
+
+  const filtres = praticiens.filter((p) => {
+    const q = recherche.trim().toLowerCase()
+    return (!q || `${p.nom} ${p.prenom} ${p.numero_adherent} ${p.telephone}`.toLowerCase().includes(q))
+      && (!statut || p.statut === statut) && (!region || p.region === region)
+  })
+
+  const action = async (nouveau) => {
+    if (nouveau === "supprime" && !window.confirm("Retirer ce dossier ?")) return
+    setErreur("")
+    const { error } = await supabase.from("praticiens").update({ statut: nouveau }).eq("id", selection.id)
+    if (error) return setErreur(error.message)
+    setSelection(nouveau === "supprime" ? null : { ...selection, statut: nouveau })
+    charger()
+  }
+
+  const transmettreTout = async () => {
+    const ids = praticiens.filter((p) => p.statut === "en_attente").map((p) => p.id)
+    if (!ids.length) return
+    const { error } = await supabase.from("praticiens").update({ statut: "transmis_federation" }).in("id", ids)
+    if (error) setErreur(error.message)
+    charger()
+  }
+
+  const onglets = [
+    ["", "Tous", praticiens.length],
+    ["en_attente", "En attente", compteurs.en_attente],
+    ["transmis_federation", "À certifier", compteurs.transmis_federation],
+    ["certifie", "Certifiés", compteurs.certifie],
+    ["suspendu", "Suspendus", compteurs.suspendu],
+    ["rejete", "Rejetés", compteurs.rejete],
+  ]
+
+  return (
+    <>
+      <EnTetePage
+        icone={Users}
+        titre="Praticiens"
+        sousTitre={role === "admin_federation" ? "Registre national : certification, suspension et cartes de membre." : "Dossiers de votre périmètre."}
+        actions={<>
+          {role === "association" && compteurs.en_attente > 0 && (
+            <button onClick={transmettreTout} className="btn-secondaire"><Send size={16} /> Transmettre ({compteurs.en_attente})</button>
+          )}
+          <button onClick={() => exporterCSV(filtres)} className="btn-secondaire"><Download size={16} /> Export</button>
+          <button onClick={() => setCreation(true)} className="btn-primaire"><Plus size={16} /> Nouveau dossier</button>
+        </>}
+      />
+
+      <div className="mb-4 flex gap-1 overflow-x-auto rounded-2xl bg-white p-1 ring-1 ring-stone-200">
+        {onglets.map(([val, label, n]) => (
+          <button key={label} onClick={() => setStatut(val)} className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition ${statut === val ? "bg-foret-900 text-white" : "text-stone-600 hover:bg-stone-50"}`}>
+            {label} <span className={`rounded-full px-1.5 text-[11px] ${statut === val ? "bg-white/15" : "bg-stone-100"}`}>{n || 0}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="carte overflow-hidden">
+        <div className="flex flex-col gap-2 border-b border-stone-100 p-3 sm:flex-row">
+          <label className="relative flex-1">
+            <Search size={16} className="absolute left-3.5 top-3 text-stone-400" />
+            <input className="champ pl-10" placeholder="Nom, numéro, téléphone…" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+          </label>
+          <select className="champ sm:w-56" value={region} onChange={(e) => setRegion(e.target.value)}>
+            <option value="">Toutes les régions</option>
+            {REGIONS_BF.map((r) => <option key={r}>{r}</option>)}
+          </select>
+        </div>
+        <div className="px-3 pt-3"><Alerte>{erreur}</Alerte></div>
+
+        {loading ? <Chargement /> : filtres.length === 0 ? <Vide titre="Aucun dossier" texte="Aucun praticien ne correspond à ces critères." /> : (
+          <div className="overflow-x-auto">
+            <table className="tableau">
+              <thead><tr><th>Praticien</th><th>N° de carte</th><th className="hidden md:table-cell">Région</th><th>Statut</th><th className="hidden lg:table-cell">Inscription</th><th /></tr></thead>
+              <tbody>
+                {filtres.map((p) => (
+                  <tr key={p.id} className="cursor-pointer" onClick={() => setSelection(p)}>
+                    <td>
+                      <div className="flex items-center gap-3">
+                        <Avatar photo={p.photo} nom={p.nom} prenom={p.prenom} />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-stone-900">{p.nom} {p.prenom}</p>
+                          <p className="truncate text-xs text-stone-500">{p.telephone}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="font-mono text-xs text-stone-600">{p.numero_adherent}</td>
+                    <td className="hidden md:table-cell">{p.region}</td>
+                    <td><StatutBadge statut={p.statut} table={STATUTS_PRATICIEN} /></td>
+                    <td className="hidden text-stone-500 lg:table-cell">{formatDate(p.created_at)}</td>
+                    <td className="text-right"><Eye size={16} className="inline text-stone-400" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <Modale ouvert={!!selection} onFermer={() => setSelection(null)} titre="Dossier praticien" large>
+        {selection && <Detail praticien={selection} role={role} onAction={action} onEncaisser={() => { setEncaissement(selection); setSelection(null) }} />}
+      </Modale>
+      <Modale ouvert={creation} onFermer={() => setCreation(false)} titre="Nouveau dossier praticien" sousTitre="Les pièces d'identité sont stockées dans un espace privé." large>
+        <PraticienForm onSuccess={() => { setCreation(false); charger() }} />
+      </Modale>
+      <Modale ouvert={!!encaissement} onFermer={() => setEncaissement(null)} titre="Encaisser un paiement">
+        {encaissement && <PaiementForm praticien={encaissement} />}
+      </Modale>
+    </>
+  )
 }

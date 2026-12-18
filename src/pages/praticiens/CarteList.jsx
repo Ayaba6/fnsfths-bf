@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { supabase } from "../../services/supabase"
+import { ImageSecurisee } from "../../components/ui/kit"
 import { Search, SlidersHorizontal, IdCard, MapPin, Eye, Loader2 } from "lucide-react"
 
 export default function CarteList() {
@@ -18,6 +19,7 @@ export default function CarteList() {
       const { data, error } = await supabase
         .from("praticiens")
         .select("id, nom, prenom, region, statut, numero_adherent, specialite, photo")
+        .neq("statut", "supprime")
 
       if (!error) setPraticiens(data || [])
       setLoading(false)
@@ -85,7 +87,7 @@ export default function CarteList() {
             className="py-2 bg-transparent outline-none text-gray-700 font-medium w-full text-xs"
           >
             <option value="all">Tous les statuts</option>
-            <option value="actif">Actifs</option>
+            <option value="certifie">Certifiés</option>
             <option value="en_attente">En attente</option>
             <option value="suspendu">Suspendus</option>
           </select>
@@ -128,7 +130,7 @@ export default function CarteList() {
                   <p className="text-xs text-gray-400 font-mono mt-0.5">{p.numero_adherent || "ID : En attente"}</p>
                 </div>
                 <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
-                  p.statut === 'actif' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-amber-50 text-amber-700 border border-amber-200'
+                  p.statut === 'certifie' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-amber-50 text-amber-700 border border-amber-200'
                 }`}>
                   {p.statut || "N/A"}
                 </span>
@@ -151,7 +153,7 @@ export default function CarteList() {
                   <div className="flex items-center gap-2 px-1 mt-1 flex-1">
                     <div className="w-5 h-6 bg-gray-100 rounded object-cover border shrink-0 overflow-hidden shadow-2xs">
                       {p.photo ? (
-                        <img src={p.photo} className="w-full h-full object-cover" alt="" />
+                        <ImageSecurisee source={p.photo} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full bg-gray-200" />
                       )}

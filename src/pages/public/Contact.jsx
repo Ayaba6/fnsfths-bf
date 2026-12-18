@@ -1,230 +1,91 @@
 import { useState } from "react"
-import { Mail, Phone, MapPin, Clock, Send, Loader2, CheckCircle2, MessageSquare } from "lucide-react"
-import PublicHeader from "./layout/PublicHeader"
-import PublicFooter from "./layout/PublicFooter"
+import { Mail, Phone, MapPin, Clock, Send, CheckCircle2 } from "lucide-react"
+import PublicLayout, { Bandeau } from "./layout/PublicLayout"
 import contactHeroImage from "../../assets/contact-hero.jpg"
+import { supabase } from "../../services/supabase"
+import { FEDERATION } from "../../lib/constants"
+import { Champ, Alerte, Spinner } from "../../components/ui/kit"
+
+const VIDE = { nom: "", email: "", telephone: "", sujet: "Adhésion", message: "", site: "" }
+const SUJETS = ["Adhésion", "Vérification d'un praticien", "Partenariat", "Boutique / commande", "Autre"]
 
 export default function Contact() {
-  const [formData, setFormData] = useState({
-    nom: "",
-    email: "",
-    telephone: "",
-    sujet: "",
-    message: ""
-  })
+  const [form, setForm] = useState(VIDE)
   const [loading, setLoading] = useState(false)
-  const [success, setSuccess] = useState(false)
+  const [succes, setSucces] = useState(false)
+  const [erreur, setErreur] = useState("")
+  const maj = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value })
-  }
-
-  const handleSubmit = async (e) => {
+  const envoyer = async (e) => {
     e.preventDefault()
+    setErreur("")
+    if (form.site) return setSucces(true) // champ piège : robot ignoré silencieusement
+    if (form.message.trim().length < 10) return setErreur("Votre message est trop court.")
     setLoading(true)
-    
-    // Simulation d'un envoi de message (vous pourrez y connecter Supabase ou une API d'emailing)
-    setTimeout(() => {
-      setLoading(false)
-      setSuccess(true)
-      setFormData({ nom: "", email: "", telephone: "", sujet: "", message: "" })
-      
-      // Masquer le message de succès après 5 secondes
-      setTimeout(() => setSuccess(false), 5000)
-    }, 1200)
+    const { error } = await supabase.from("messages_contact").insert([{
+      nom: form.nom.trim(),
+      email: form.email.trim(),
+      telephone: form.telephone.trim() || null,
+      sujet: form.sujet,
+      message: form.message.trim(),
+    }])
+    setLoading(false)
+    if (error) return setErreur(`L'envoi a échoué. Vous pouvez nous écrire directement à ${FEDERATION.email}.`)
+    setSucces(true)
+    setForm(VIDE)
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col font-sans text-slate-800">
-      <PublicHeader />
+    <PublicLayout titre="Contact" description="Contactez la FNSFTHS-BF : adhésion, partenariat, vérification d'un praticien.">
+      <Bandeau surtitre="Nous écrire" titre="Contactez la fédération" texte="Adhésion, partenariat, signalement ou simple question : le secrétariat vous répond sous quelques jours ouvrés." image={contactHeroImage} />
 
-      <main className="flex-grow">
-        {/* HERO SECTION AVEC IMAGE */}
-        <section className="relative h-[360px] flex items-center justify-center mb-16">
-          <img 
-            src={contactHeroImage} 
-            alt="Contact FNSFTHS/BF" 
-            className="absolute inset-0 w-full h-full object-cover"
-          />
-          <div className="absolute inset-0 bg-black/65"></div>
-          <div className="relative z-10 text-center px-6 max-w-3xl">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold text-yellow-400 bg-black/40 border border-yellow-400/30 py-1.5 px-3.5 rounded-full mb-4 backdrop-blur-sm">
-              <MessageSquare size={14} /> Restons en contact
+      <section className="mx-auto grid max-w-6xl gap-6 px-6 py-16 lg:grid-cols-[1fr_360px]">
+        <div className="carte p-6 md:p-8">
+          {succes ? (
+            <div className="py-12 text-center">
+              <CheckCircle2 size={48} className="mx-auto text-foret-600" />
+              <h2 className="mt-4 font-serif text-2xl font-bold text-foret-950">Message bien reçu</h2>
+              <p className="mt-2 text-stone-600">Le secrétariat vous recontactera rapidement.</p>
+              <button onClick={() => setSucces(false)} className="btn-secondaire mt-6">Envoyer un autre message</button>
             </div>
-            <h1 className="text-4xl sm:text-5xl font-serif font-bold text-white mb-4 tracking-tight">Contactez-nous</h1>
-            <p className="text-gray-200 text-base sm:text-lg font-light leading-relaxed">
-              Nous sommes à votre entière disposition pour toute information, adhésion ou partenariat avec la FNSFTHS/BF.
-            </p>
-          </div>
-        </section>
-
-        <div className="max-w-6xl mx-auto px-6 pb-20">
-          <div className="grid lg:grid-cols-12 gap-12 items-start">
-            
-            {/* COLONNE 1 : FORMULAIRE (7 colonnes) */}
-            <div className="lg:col-span-7 bg-white p-8 sm:p-10 rounded-[2.5rem] shadow-sm border border-slate-100 relative">
-              <h3 className="text-2xl font-serif font-bold text-slate-900 mb-2">Envoyez-nous un message</h3>
-              <p className="text-slate-500 text-sm mb-8">Remplissez ce formulaire et notre équipe vous répondra dans les plus brefs délais.</p>
-              
-              {success && (
-                <div className="mb-8 p-4 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-3 text-emerald-800 animate-fadeIn">
-                  <CheckCircle2 size={22} className="text-emerald-600 shrink-0" />
-                  <div className="text-sm">
-                    <span className="font-semibold block">Message envoyé avec succès !</span>
-                    Merci de nous avoir contactés. Nous traiterons votre demande rapidement.
-                  </div>
-                </div>
-              )}
-
-              <form className="space-y-5" onSubmit={handleSubmit}>
-                <div className="grid sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Nom complet</label>
-                    <input 
-                      type="text" 
-                      name="nom"
-                      required
-                      placeholder="Ex: Jean Ouédraogo"
-                      value={formData.nom}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 text-slate-800 text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none bg-slate-50/50 transition-all" 
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Adresse Email</label>
-                    <input 
-                      type="email" 
-                      name="email"
-                      required
-                      placeholder="exemple@gmail.com"
-                      value={formData.email}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 text-slate-800 text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none bg-slate-50/50 transition-all" 
-                    />
-                  </div>
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Téléphone</label>
-                    <input 
-                      type="tel" 
-                      name="telephone"
-                      placeholder="+226 XX XX XX XX"
-                      value={formData.telephone}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 text-slate-800 text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none bg-slate-50/50 transition-all" 
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Sujet</label>
-                    <input 
-                      type="text" 
-                      name="sujet"
-                      required
-                      placeholder="Objet de votre message"
-                      value={formData.sujet}
-                      onChange={handleChange}
-                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 text-slate-800 text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none bg-slate-50/50 transition-all" 
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Message</label>
-                  <textarea 
-                    rows="5" 
-                    name="message"
-                    required
-                    placeholder="Écrivez votre message ici..."
-                    value={formData.message}
-                    onChange={handleChange}
-                    className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 text-slate-800 text-sm focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none bg-slate-50/50 transition-all resize-none"
-                  ></textarea>
-                </div>
-
-                <button 
-                  type="submit"
-                  disabled={loading}
-                  className="w-full flex items-center justify-center gap-2 bg-green-700 text-white py-4 rounded-2xl font-semibold hover:bg-green-800 transition-all shadow-lg shadow-green-700/20 disabled:opacity-70 cursor-pointer"
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="animate-spin" size={20} /> Envoi en cours...
-                    </>
-                  ) : (
-                    <>
-                      <Send size={18} /> Envoyer le message
-                    </>
-                  )}
-                </button>
-              </form>
-            </div>
-
-            {/* COLONNE 2 : INFOS ET CARTE (5 colonnes) */}
-            <div className="lg:col-span-5 space-y-8">
-              
-              {/* Coordonnées */}
-              <div className="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-100 space-y-6">
-                <h4 className="font-serif font-bold text-xl text-slate-900 mb-2">Coordonnées du siège</h4>
-                
-                <div className="flex items-start gap-4">
-                  <div className="p-3 bg-green-50 text-green-700 rounded-2xl shrink-0 mt-1">
-                    <MapPin size={20} />
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Adresse</p>
-                    <p className="font-medium text-slate-800">Ouagadougou, Burkina Faso</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="p-3 bg-green-50 text-green-700 rounded-2xl shrink-0 mt-1">
-                    <Phone size={20} />
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Téléphone / Secrétariat</p>
-                    <p className="font-medium text-slate-800">+226 70 53 30 30</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="p-3 bg-green-50 text-green-700 rounded-2xl shrink-0 mt-1">
-                    <Mail size={20} />
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Email officiel</p>
-                    <p className="font-medium text-slate-800">contact@fnsfths-bf.org</p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-4">
-                  <div className="p-3 bg-green-50 text-green-700 rounded-2xl shrink-0 mt-1">
-                    <Clock size={20} />
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-400 uppercase tracking-wider font-semibold">Horaires d'ouverture</p>
-                    <p className="font-medium text-slate-800">Lundi - Vendredi : 08h00 - 17h00</p>
-                  </div>
-                </div>
+          ) : (
+            <form onSubmit={envoyer} className="space-y-4">
+              <h2 className="font-serif text-2xl font-bold text-foret-950">Envoyer un message</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Champ label="Nom complet"><input required name="nom" minLength={2} maxLength={120} value={form.nom} onChange={maj} className="champ" autoComplete="name" /></Champ>
+                <Champ label="Adresse e-mail"><input required type="email" name="email" maxLength={200} value={form.email} onChange={maj} className="champ" autoComplete="email" /></Champ>
+                <Champ label="Téléphone (facultatif)"><input type="tel" name="telephone" maxLength={30} value={form.telephone} onChange={maj} className="champ" autoComplete="tel" /></Champ>
+                <Champ label="Sujet">
+                  <select name="sujet" value={form.sujet} onChange={maj} className="champ">{SUJETS.map((s) => <option key={s}>{s}</option>)}</select>
+                </Champ>
               </div>
-
-              {/* Carte GPS */}
-              <div className="bg-white p-3 rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden h-72">
-                <iframe 
-                  className="w-full h-full rounded-[2rem]"
-                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d123565.4851234!2d-1.579!3d12.365!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x0%3A0x0!2zMTLCsDIxJzU0LjAiTiAxwrAzNCc0OC4wIlc!5e0!3m2!1sfr!2sbf!4v1600000000000!5m2!1sfr!2sbf" 
-                  title="Siège FNSTHS/BF"
-                  loading="lazy"
-                ></iframe>
-              </div>
-
-            </div>
-          </div>
+              <Champ label="Message"><textarea required name="message" rows={6} minLength={10} maxLength={5000} value={form.message} onChange={maj} className="champ resize-none" /></Champ>
+              <input name="site" tabIndex={-1} autoComplete="off" value={form.site} onChange={maj} className="hidden" aria-hidden="true" />
+              <p className="text-xs text-stone-500">Vos données servent uniquement à traiter votre demande. Voir nos <a href="/mentions-legales" className="underline">mentions légales</a>.</p>
+              <Alerte>{erreur}</Alerte>
+              <button disabled={loading} className="btn-primaire w-full py-3 sm:w-auto">
+                {loading ? <Spinner /> : <><Send size={16} /> Envoyer</>}
+              </button>
+            </form>
+          )}
         </div>
-      </main>
 
-      <PublicFooter />
-    </div>
+        <aside className="space-y-4">
+          <div className="rounded-3xl bg-foret-950 p-6 text-white">
+            <h2 className="font-serif text-xl font-bold">Secrétariat national</h2>
+            <ul className="mt-5 space-y-4 text-sm">
+              <li className="flex gap-3"><MapPin size={18} className="shrink-0 text-or-300" /> {FEDERATION.siege}</li>
+              <li><a href={FEDERATION.telephoneLien} className="flex gap-3 hover:text-or-200"><Phone size={18} className="shrink-0 text-or-300" /> {FEDERATION.telephone}</a></li>
+              <li><a href={`mailto:${FEDERATION.email}`} className="flex gap-3 break-all hover:text-or-200"><Mail size={18} className="shrink-0 text-or-300" /> {FEDERATION.email}</a></li>
+              <li className="flex gap-3"><Clock size={18} className="shrink-0 text-or-300" /> Lundi – vendredi, 8 h – 17 h</li>
+            </ul>
+          </div>
+          <div className="rounded-3xl border border-or-200 bg-or-50 p-6 text-sm text-stone-700">
+            <p className="font-semibold text-foret-950">Pour adhérer</p>
+            <p className="mt-2">Rapprochez-vous de l'association de votre localité, ou écrivez-nous : nous vous orienterons vers votre réseau régional.</p>
+          </div>
+        </aside>
+      </section>
+    </PublicLayout>
   )
 }

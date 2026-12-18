@@ -413,13 +413,9 @@ enabled = true
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
 
-[functions.create-reseau-user]
+[functions.gestion-comptes]
 enabled = true
-verify_jwt = false
-import_map = "./functions/create-reseau-user/deno.json"
-# Uncomment to specify a custom file path to the entrypoint.
-# Supported file extensions are: .ts, .js, .mjs, .jsx, .tsx
-entrypoint = "./functions/create-reseau-user/index.ts"
-# Specifies static files to be bundled with the function. Supports glob patterns.
-# For example, if you want to serve static HTML pages in your function:
-# static_files = [ "./functions/create-reseau-user/*.html" ]
+# Le jeton de l'appelant est exigé ; la fonction vérifie en plus son rôle.
+verify_jwt = true
+import_map = "./functions/gestion-comptes/deno.json"
+entrypoint = "./functions/gestion-comptes/index.ts"
