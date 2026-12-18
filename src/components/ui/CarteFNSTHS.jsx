@@ -12,15 +12,7 @@ export default function CarteFNSTHS({ praticien, cardRef, view = "recto" }) {
     )
   }
 
-  const qrData = JSON.stringify({
-    id: praticien.numero_adherent || "N/A",
-    nom: praticien.nom || "",
-    prenom: praticien.prenom || "",
-    tel: praticien.telephone || "N/A",
-    spec: praticien.specialite || "Tradipraticien",
-    reg: praticien.region || "Burkina Faso",
-    statut: praticien.statut === 'actif' ? 'ACTIF' : 'EN_ATTENTE'
-  })
+  const qrData = `${window.location.origin}/verifier/${encodeURIComponent(praticien.numero_adherent || "")}`
 
   // Composant interne pour le filigrane afin d'éviter la répétition
   const Watermark = () => (
@@ -64,7 +56,7 @@ export default function CarteFNSTHS({ praticien, cardRef, view = "recto" }) {
 
                   <div className="flex gap-6 mt-2 flex-1 items-center z-10">
                     <div className="w-[96px] h-[112px] shrink-0 border border-gray-200 shadow-sm rounded-xl overflow-hidden bg-white">
-                      {praticien.photo ? <img src={praticien.photo} alt="Photo" className="w-full h-full object-cover" /> : <div className="w-full h-full bg-gray-50" />}
+                      {praticien.photo ? <img src={praticien.photo} alt="Photo" crossOrigin="anonymous" className="w-full h-full object-cover" /> : <div className="w-full h-full bg-gray-50" />}
                     </div>
                     <div className="text-xs space-y-1.5 text-gray-700 flex-1">
                       <p className="text-[13px] font-black text-gray-900 uppercase truncate">{praticien.nom} {praticien.prenom}</p>

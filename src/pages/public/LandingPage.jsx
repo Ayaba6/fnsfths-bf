@@ -1,254 +1,433 @@
-import { Link } from "react-router-dom"
-import { Sprout, Beaker, Users, ShieldCheck, ArrowRight, CheckCircle2, Award } from "lucide-react"
-import PublicHeader from "./layout/PublicHeader"
-import PublicFooter from "./layout/PublicFooter"
+import { useEffect, useRef, useState } from "react"
+import { Link, useNavigate } from "react-router-dom"
+import { motion, useScroll, useTransform, useSpring } from "motion/react"
+import {
+  Sprout, FlaskConical, HeartHandshake, ShieldCheck, ArrowRight, ArrowDown, BadgeCheck,
+  Search, QrCode, ShoppingBag, Building2, Network, Landmark, Sparkles,
+} from "lucide-react"
+import PublicLayout from "./layout/PublicLayout"
 import heroImage from "../../assets/hero-medicine.jpg"
-import logoImage from "../../assets/logo.JPG"
+import assembleeImage from "../../assets/about-hero.jpg"
+import cheminImage from "../../assets/contact-hero.jpg"
+import logo from "../../assets/logo-trans.png"
+import { supabase } from "../../services/supabase"
+import { FEDERATION, SPECIALITES } from "../../lib/constants"
+import {
+  Reveal, Cascade, Element, MotsReveles, Compteur, Magnetique, Defilant, TexteAuScroll,
+  Particules, Botanique, Inclinable, Projecteur, ImageRevelee, EASE,
+} from "../../components/motion/Motion"
 
-export default function LandingPage() {
-  const axes = [
-    { 
-      icon: Sprout, 
-      title: "Biodiversité & Écologie", 
-      desc: "Préservation des plantes médicinales locales et actions concrètes de reforestation au Burkina Faso." 
-    },
-    { 
-      icon: Beaker, 
-      title: "Modernisation & Sécurité", 
-      desc: "Promotion d'une approche scientifique rigoureuse, amélioration de l'hygiène et standardisation des dosages." 
-    },
-    { 
-      icon: Users, 
-      title: "Intégration Sanitaire", 
-      desc: "Création de passerelles et de synergies entre la médecine traditionnelle et le système de santé public." 
-    },
-    { 
-      icon: ShieldCheck, 
-      title: "Encadrement & Éthique", 
-      desc: "Lutte active contre les dérives, délivrance d'agréments et valorisation de la reconnaissance professionnelle." 
-    }
-  ];
+// Les chiffres ne s'affichent qu'à partir d'un volume qui valorise la fédération
+const SEUIL_CHIFFRES = 50
 
-  const stats = [
-    { label: "Tradipraticiens membres", value: "500+" },
-    { label: "Localités couvertes", value: "45" },
-    { label: "Années d'expérience", value: "6+" },
-    { label: "Formations validées", value: "120" }
-  ];
+const PILIERS = [
+  { icone: Sprout, titre: "Biodiversité", texte: "Préserver les plantes médicinales locales et soutenir le reboisement des espèces menacées." },
+  { icone: FlaskConical, titre: "Qualité & sécurité", texte: "Hygiène, traçabilité et standardisation des dosages, du champ au patient." },
+  { icone: HeartHandshake, titre: "Collaboration", texte: "Des passerelles concrètes entre médecine traditionnelle et système de santé." },
+  { icone: ShieldCheck, titre: "Éthique", texte: "Lutter contre les dérives et garantir une reconnaissance professionnelle fiable." },
+]
 
-  // Liste des partenaires officiels / institutionnels
-  const partners = [
-    { name: "Ministère de la Santé", acronym: "MS", subtitle: "Burkina Faso" },
-    { name: "Ministère de l'Environnement", acronym: "MEEVCC", subtitle: "Partenaire Écologie" },
-    { name: "Laboratoire de Pharmacopée", acronym: "CNFR", subtitle: "Recherche & Validation" },
-    { name: "Ordre des Pharmaciens", acronym: "ONPBF", subtitle: "Collaboration" },
-    { name: "Chambre des Métiers", acronym: "UEMOA", subtitle: "Artisanat & Santé" }
-  ];
+const ETAPES = [
+  { icone: Building2, titre: "Association locale", texte: "Le praticien est inscrit par l'association de sa localité, qui constitue et contrôle son dossier." },
+  { icone: Network, titre: "Réseau régional", texte: "Le réseau de la région suit les dossiers et accompagne les associations rattachées." },
+  { icone: Landmark, titre: "Certification nationale", texte: "Le bureau national certifie le membre et lui délivre une carte vérifiable par QR code." },
+]
+
+/* ------------------------------------------------------------------ */
+/* Carte de membre (illustration)                                      */
+/* ------------------------------------------------------------------ */
+function CarteMembreIllustration() {
+  return (
+    <Inclinable className="w-full max-w-[420px]">
+      <div className="relative aspect-[1.586/1] overflow-hidden rounded-[22px] border border-white/20 bg-gradient-to-br from-[#166534] via-foret-900 to-[#052e16] p-6 shadow-[0_40px_80px_-20px_rgba(0,0,0,.6)]">
+        <motion.div
+          className="absolute inset-0 opacity-60"
+          style={{ background: "linear-gradient(115deg, transparent 30%, rgba(250,204,21,.35) 45%, rgba(134,239,172,.25) 52%, transparent 65%)", backgroundSize: "250% 100%" }}
+          animate={{ backgroundPosition: ["120% 0%", "-120% 0%"] }}
+          transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", repeatDelay: 1.5 }}
+        />
+        <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full border border-or-300/20" />
+        <div className="absolute -right-4 -top-4 h-28 w-28 rounded-full border border-or-300/20" />
+        <div className="relative flex h-full flex-col justify-between" style={{ transform: "translateZ(40px)" }}>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="rounded-lg bg-white p-1"><img src={logo} alt="" className="h-8 w-8 object-contain" /></div>
+              <div className="leading-tight">
+                <p className="font-serif text-sm font-bold text-white">FNSFTHS-BF</p>
+                <p className="text-[9px] uppercase tracking-[0.2em] text-or-300">Carte de membre</p>
+              </div>
+            </div>
+            <span className="flex items-center gap-1 rounded-full bg-foret-500/30 px-2 py-0.5 text-[10px] font-semibold text-foret-100 ring-1 ring-foret-300/30">
+              <BadgeCheck size={12} /> Certifié
+            </span>
+          </div>
+          <div className="flex items-end justify-between">
+            <div>
+              <p className="text-[10px] uppercase tracking-widest text-foret-300">Tradipraticien · Herboriste</p>
+              <p className="mt-1 font-serif text-xl text-white">Membre certifié</p>
+              <p className="mt-1 font-mono text-xs tracking-wider text-or-200">FNSFTHS-2026-00001</p>
+            </div>
+            <div className="grid h-14 w-14 place-items-center rounded-lg bg-white text-foret-950"><QrCode size={40} strokeWidth={1.5} /></div>
+          </div>
+        </div>
+      </div>
+    </Inclinable>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Scène 1 : ouverture                                                 */
+/* ------------------------------------------------------------------ */
+function Ouverture({ stats }) {
+  const ref = useRef(null)
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] })
+  const yTexte = useTransform(scrollYProgress, [0, 1], [0, 140])
+  const yCarte = useTransform(scrollYProgress, [0, 1], [0, -80])
+  const opacite = useTransform(scrollYProgress, [0, 0.8], [1, 0])
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 overflow-x-hidden">
-      <PublicHeader />
+    <section ref={ref} className="relative isolate flex min-h-[100svh] items-center overflow-hidden bg-foret-950 pt-10">
+      {/* Aurores */}
+      <motion.div
+        className="absolute -left-40 top-10 -z-10 h-[38rem] w-[38rem] rounded-full bg-foret-600/40 blur-[120px]"
+        animate={{ x: [0, 80, 0], y: [0, 40, 0] }}
+        transition={{ duration: 18, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <motion.div
+        className="absolute -right-32 -top-20 -z-10 h-[30rem] w-[30rem] rounded-full bg-or-500/25 blur-[120px]"
+        animate={{ x: [0, -60, 0], y: [0, 60, 0] }}
+        transition={{ duration: 22, repeat: Infinity, ease: "easeInOut" }}
+      />
+      <div className="absolute inset-0 -z-10 bg-[linear-gradient(rgba(255,255,255,.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.035)_1px,transparent_1px)] bg-[size:64px_64px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
+      <Particules className="-z-10 opacity-70" />
+      <Projecteur />
+      <Botanique className="absolute -right-10 bottom-0 -z-10 h-[90%] opacity-30 md:right-[8%]" delai={0.4} />
 
-      <main className="flex-grow">
-        {/* HERO SECTION */}
-        <section className="relative py-20 lg:py-28 px-6 lg:px-20 bg-gradient-to-b from-green-900 via-green-800 to-green-900 text-white overflow-hidden">
-          {/* Éléments décoratifs d'arrière-plan avec effet subtil */}
-          <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:16px_16px] animate-pulse"></div>
-          
-          <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-12 items-center relative z-10">
-            
-            {/* Texte Hero avec animation d'apparition douce */}
-            <div className="lg:col-span-7 text-left transform transition-all duration-1000 translate-y-0 opacity-100">
-              <div className="inline-flex items-center gap-2 py-1.5 px-4 rounded-full bg-green-800/80 text-green-200 font-medium text-xs md:text-sm mb-6 border border-green-600/50 backdrop-blur-md shadow-lg">
-                <Sprout size={16} className="text-yellow-400 animate-bounce" /> Burkina Faso • Reconnaissance Officielle
-              </div>
-              
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif font-bold mb-6 leading-tight tracking-tight">
-                Fédération Nationale <span className="text-yellow-400">Sans Frontière</span> des <br/>
-                <span className="text-yellow-400 drop-shadow-sm">Tradipraticiens</span> et <span className="text-green-300">Herboristes</span> de Santé
-              </h1>
-              
-              <p className="text-base sm:text-lg text-slate-200 mb-8 leading-relaxed max-w-2xl font-light">
-                Répertoire officiel et syndicat professionnel œuvrant pour la structuration, la valorisation et la sécurité de la médecine traditionnelle au service des populations.
-              </p>
-              
-              <div className="flex flex-wrap gap-4">
-                <Link to="/annuaire" className="inline-flex items-center gap-2 px-7 py-3.5 bg-yellow-500 text-slate-950 rounded-xl font-bold hover:bg-yellow-400 hover:scale-105 transition-all duration-300 shadow-xl shadow-yellow-500/20">
-                  Consulter l'annuaire <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
-                </Link>
-                <Link to="/contact" className="inline-flex items-center gap-2 px-7 py-3.5 bg-white/10 text-white border border-white/20 rounded-xl font-semibold hover:bg-white/20 hover:scale-105 transition-all duration-300 backdrop-blur-sm">
-                  Devenir membre
-                </Link>
-              </div>
-            </div>
-            
-            {/* Image Hero avec effet de lueur et zoom progressif au survol */}
-            <div className="lg:col-span-5 relative group">
-              <div className="absolute -inset-2 bg-gradient-to-r from-yellow-500 to-green-500 rounded-[2.55rem] blur-xl opacity-30 group-hover:opacity-55 transition duration-500"></div>
-              <div className="relative bg-white p-3 rounded-[2rem] shadow-2xl transition-transform duration-500 group-hover:-translate-y-2">
-                <img 
-                  src={heroImage} 
-                  alt="Médecine traditionnelle et herboristerie" 
-                  className="w-full h-[380px] sm:h-[420px] object-cover rounded-[1.5rem] transition-transform duration-700 group-hover:scale-[1.02]" 
-                />
-              </div>
-            </div>
+      <div className="relative mx-auto grid w-full max-w-7xl items-center gap-14 px-6 py-16 lg:grid-cols-[1.15fr_1fr]">
+        <motion.div style={{ y: yTexte, opacity: opacite }}>
+          <motion.span
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8, ease: EASE }}
+            className="inline-flex items-center gap-2 rounded-full border border-or-300/25 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-or-200 backdrop-blur"
+          >
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-or-300 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-or-300" />
+            </span>
+            Registre national officiel · Burkina Faso
+          </motion.span>
 
-          </div>
-        </section>
+          <h1 className="mt-7 font-serif text-[2.7rem] font-bold leading-[1.02] tracking-tight text-white sm:text-6xl lg:text-[5.2rem]">
+            <MotsReveles texte="Le savoir des anciens," delai={0.15} />
+            <br />
+            <MotsReveles
+              texte="enfin reconnu."
+              delai={0.45}
+              motClassName="bg-gradient-to-r from-or-200 via-or-400 to-or-200 bg-[length:200%_auto] bg-clip-text text-transparent animate-[brillance_6s_linear_infinite] italic"
+            />
+          </h1>
 
-        {/* BLOC STATISTIQUES (Flottant / Chevauchement moderne avec effet dynamique au survol) */}
-        <section className="px-6 -mt-10 relative z-20">
-          <div className="max-w-6xl mx-auto bg-white/90 backdrop-blur-md rounded-2xl shadow-xl border border-slate-100 p-8 grid grid-cols-2 md:grid-cols-4 gap-8 text-center divide-y md:divide-y-0 md:divide-x divide-slate-100 transition-all duration-300 hover:shadow-2xl">
-            {stats.map((stat, i) => (
-              <div key={i} className="pt-4 md:pt-0 transform transition-transform duration-300 hover:scale-105">
-                <div className="text-3xl sm:text-4xl font-extrabold text-green-700 mb-1">{stat.value}</div>
-                <div className="text-slate-500 text-xs sm:text-sm font-medium">{stat.label}</div>
-              </div>
-            ))}
-          </div>
-        </section>
+          <motion.p
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, delay: 0.9, ease: EASE }}
+            className="mt-7 max-w-xl text-lg leading-relaxed text-foret-200/90"
+          >
+            La fédération certifie les tradipraticiens et herboristes du pays, pour une médecine traditionnelle
+            sûre, tracée et digne de confiance.
+          </motion.p>
 
-        {/* SECTION MISSION & APPROCHE (Effet de profondeur au scroll) */}
-        <section className="py-24 px-6 bg-white relative">
-          <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-16 items-center">
-            
-            <div className="transition-all duration-700">
-              <span className="text-green-700 font-semibold tracking-wider uppercase text-xs">Notre Engagement</span>
-              <h2 className="text-3xl sm:text-4xl font-serif font-bold text-slate-900 mt-2 mb-6">
-                Allier la sagesse des ancêtres aux exigences de la <span className="text-green-700">santé moderne</span>
-              </h2>
-              <p className="text-slate-600 mb-8 leading-relaxed font-light">
-                La Fédération Nationale Sans Frontière des Tradipraticiens et Herboristes de Santé rassemble les acteurs de la pharmacopée traditionnelle pour structurer la profession, garantir la traçabilité des soins et protéger la biodiversité végétale du pays.
-              </p>
-              
-              <div className="grid sm:grid-cols-2 gap-4">
-                {[
-                  "Répertoire national certifié",
-                  "Formations et ateliers continus",
-                  "Normes d'hygiène et de dosage",
-                  "Partenariat sanitaire public"
-                ].map((item, i) => (
-                  <div key={i} className="flex items-start gap-3 bg-green-50/50 p-3.5 rounded-xl border border-green-100/60 transition-all duration-300 hover:bg-green-100/70 hover:translate-x-1">
-                    <CheckCircle2 size={20} className="text-green-600 flex-shrink-0 mt-0.5" />
-                    <span className="text-slate-700 font-medium text-sm">{item}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="relative flex items-center justify-center">
-              <div className="absolute w-72 h-72 bg-green-100 rounded-full blur-3xl opacity-70 -z-10 animate-pulse"></div>
-              <div className="bg-white border border-slate-100 shadow-2xl rounded-3xl p-8 max-w-md text-center transform transition-all duration-500 hover:scale-[1.02]">
-                <div className="w-24 h-24 mx-auto mb-6 bg-slate-50 border border-slate-100 rounded-2xl flex items-center justify-center p-2 shadow-inner">
-                  <img src={logoImage} alt="Logo FNSFTHSB" className="w-full h-full object-contain rounded-xl" />
-                </div>
-                <h3 className="font-serif font-bold text-xl text-slate-900 mb-2">FNSFTHS-BF</h3>
-                <p className="text-slate-500 text-sm leading-relaxed mb-6">
-                  Garant de la déontologie et de la promotion des tradipraticiens et herboristes reconnus au Burkina Faso.
-                </p>
-                <div className="inline-flex items-center gap-2 text-xs font-semibold text-green-700 bg-green-50 py-1.5 px-3 rounded-full">
-                  <Award size={14} /> Institution Officielle
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </section>
-
-        {/* AXES STRATÉGIQUES (Cartes dynamiques au scroll / survol) */}
-        <section className="py-24 px-6 bg-slate-100/70 border-t border-b border-slate-200/60 relative overflow-hidden">
-          <div className="max-w-7xl mx-auto">
-            <div className="text-center max-w-2xl mx-auto mb-16">
-              <span className="text-green-700 font-semibold tracking-wider uppercase text-xs">Piliers d'action</span>
-              <h2 className="text-3xl sm:text-4xl font-serif font-bold text-slate-900 mt-2 mb-4">
-                Nos Domaines d'Intervention
-              </h2>
-              <p className="text-slate-600 text-sm sm:text-base">
-                Quatre axes majeurs pour encadrer, développer et pérenniser la médecine traditionnelle.
-              </p>
-            </div>
-            
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-              {axes.map((axe, i) => (
-                <div 
-                  key={i} 
-                  className="group bg-white p-8 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 flex flex-col justify-between relative overflow-hidden"
-                >
-                  <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-green-500 to-yellow-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
-                  <div>
-                    <div className="w-14 h-14 rounded-xl bg-green-50 text-green-700 flex items-center justify-center mb-6 group-hover:bg-green-700 group-hover:text-white transition-all duration-300 shadow-sm group-hover:rotate-6">
-                      <axe.icon size={28} strokeWidth={1.8} />
-                    </div>
-                    <h3 className="font-bold text-lg text-slate-900 mb-3 group-hover:text-green-700 transition-colors">
-                      {axe.title}
-                    </h3>
-                    <p className="text-slate-600 text-sm leading-relaxed">
-                      {axe.desc}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION APPEL À L'ACTION BAS DE PAGE */}
-        <section className="py-20 px-6 bg-white">
-          <div className="max-w-5xl mx-auto bg-gradient-to-r from-green-900 to-green-800 rounded-3xl p-8 sm:p-12 text-center text-white shadow-2xl relative overflow-hidden group">
-            <div className="absolute right-0 bottom-0 translate-x-10 translate-y-10 w-64 h-64 bg-green-700 rounded-full blur-3xl opacity-50 transition-transform duration-700 group-hover:scale-125"></div>
-            
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold mb-4 relative z-10">
-              Vous recherchez un professionnel certifié ?
-            </h2>
-            <p className="text-green-100 max-w-xl mx-auto mb-8 text-sm sm:text-base relative z-10 font-light">
-              Accédez dès maintenant à notre annuaire officiel pour trouver un tradipraticien ou un herboriste agréé près de chez vous.
-            </p>
-            <div className="relative z-10">
-              <Link to="/annuaire" className="inline-flex items-center gap-2 px-8 py-4 bg-yellow-500 text-slate-950 rounded-xl font-bold hover:bg-yellow-400 hover:scale-105 transition-all duration-300 shadow-lg">
-                Explorer l'annuaire national <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 1, delay: 1.1, ease: EASE }}
+            className="mt-10 flex flex-wrap items-center gap-4"
+          >
+            <Magnetique>
+              <Link to="/annuaire" className="group relative inline-flex items-center gap-2 overflow-hidden rounded-full bg-or-400 px-7 py-4 text-base font-semibold text-foret-950 shadow-[0_10px_40px_-10px_rgba(250,204,21,.8)]">
+                <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/50 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+                <Search size={18} /> Trouver un praticien certifié
               </Link>
-            </div>
-          </div>
-        </section>
+            </Magnetique>
+            <Magnetique>
+              <Link to="/verifier" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-7 py-4 text-base font-semibold text-white backdrop-blur transition hover:border-or-300/60 hover:bg-white/5">
+                <QrCode size={18} /> Vérifier une carte
+              </Link>
+            </Magnetique>
+          </motion.div>
 
-        {/* CARROUSEL / BANDEAU DE LOGOS DE PARTENAIRES */}
-        <section className="py-16 bg-slate-100/80 border-t border-slate-200/60 overflow-hidden">
-          <div className="max-w-7xl mx-auto px-6 mb-8 text-center">
-            <p className="text-xs uppercase tracking-widest text-slate-500 font-semibold">
-              Ils accompagnent et soutiennent nos initiatives au Burkina Faso
-            </p>
-          </div>
-
-          <div className="relative w-full overflow-hidden flex items-center">
-            <div className="absolute left-0 top-0 bottom-0 w-24 bg-gradient-to-r from-slate-100 to-transparent z-10 pointer-events-none"></div>
-            <div className="absolute right-0 top-0 bottom-0 w-24 bg-gradient-to-l from-slate-100 to-transparent z-10 pointer-events-none"></div>
-
-            <div className="flex w-max animate-marquee gap-8 px-4 items-center hover:[animation-play-state:paused]">
-              {[...partners, ...partners, ...partners].map((partner, index) => (
-                <div 
-                  key={index}
-                  className="flex items-center gap-4 bg-white py-4 px-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all duration-300 min-w-[240px] group flex-shrink-0"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-green-50 text-green-700 font-bold flex items-center justify-center text-sm group-hover:bg-green-700 group-hover:text-white transition-colors">
-                    {partner.acronym}
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-sm text-slate-900 group-hover:text-green-700 transition-colors">
-                      {partner.name}
-                    </h4>
-                    <span className="text-xs text-slate-500 font-medium">
-                      {partner.subtitle}
-                    </span>
-                  </div>
+          {stats?.praticiens >= SEUIL_CHIFFRES && (
+            <motion.dl
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 1, delay: 1.4 }}
+              className="mt-14 flex flex-wrap gap-x-10 gap-y-4 border-t border-white/10 pt-6"
+            >
+              {[["Praticiens certifiés", stats.praticiens], ["Régions couvertes", stats.regions], ["Associations", stats.associations]].map(([l, v]) => (
+                <div key={l}>
+                  <dd className="font-serif text-4xl font-bold text-white"><Compteur valeur={v} /></dd>
+                  <dt className="mt-1 text-xs uppercase tracking-wider text-foret-300">{l}</dt>
                 </div>
               ))}
+            </motion.dl>
+          )}
+        </motion.div>
+
+        <motion.div style={{ y: yCarte }} className="relative mx-auto w-full max-w-[440px]">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.6, rotate: -90 }}
+            animate={{ opacity: 1, scale: 1, rotate: 0 }}
+            transition={{ duration: 1.6, delay: 0.3, ease: EASE }}
+            className="absolute left-1/2 top-1/2 -z-10 h-[125%] w-[125%] -translate-x-1/2 -translate-y-1/2"
+          >
+            <motion.div animate={{ rotate: 360 }} transition={{ duration: 60, repeat: Infinity, ease: "linear" }} className="h-full w-full rounded-full border border-dashed border-or-300/25" />
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, y: 60, rotateX: 40 }}
+            animate={{ opacity: 1, y: 0, rotateX: 0 }}
+            transition={{ duration: 1.4, delay: 0.6, ease: EASE }}
+          >
+            <motion.div animate={{ y: [0, -14, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}>
+              <CarteMembreIllustration />
+            </motion.div>
+          </motion.div>
+          <motion.div
+            initial={{ opacity: 0, x: -30 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 1, delay: 1.5, ease: EASE }}
+            className="absolute -bottom-36 -left-10 hidden w-56 overflow-hidden rounded-2xl border border-white/10 bg-white/10 p-1.5 backdrop-blur-md sm:block"
+          >
+            <img src={heroImage} alt="Plantation d'un jeune plant médicinal" className="h-28 w-full rounded-xl object-cover" />
+            <p className="px-2 py-2 text-xs text-foret-100">Reboisement des espèces médicinales</p>
+          </motion.div>
+        </motion.div>
+      </div>
+
+      <motion.a
+        href="#manifeste"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ delay: 2 }}
+        className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-foret-300 md:flex"
+      >
+        Découvrir
+        <motion.span animate={{ y: [0, 8, 0] }} transition={{ duration: 1.8, repeat: Infinity }}><ArrowDown size={16} /></motion.span>
+      </motion.a>
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Scène 3 : parcours, ligne qui se trace au défilement                */
+/* ------------------------------------------------------------------ */
+function Parcours() {
+  const ref = useRef(null)
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.75", "end 0.55"] })
+  const largeur = useSpring(useTransform(scrollYProgress, [0, 1], ["0%", "100%"]), { stiffness: 60, damping: 20 })
+
+  return (
+    <section ref={ref} className="relative overflow-hidden bg-white py-28">
+      <div className="mx-auto max-w-7xl px-6">
+        <div className="max-w-2xl">
+          <Reveal><p className="surtitre">Certification</p></Reveal>
+          <h2 className="titre-section mt-4 md:text-5xl"><MotsReveles texte="Trois niveaux de contrôle, une seule carte de confiance." /></h2>
+        </div>
+
+        <div className="relative mt-20">
+          <div className="absolute left-0 right-0 top-7 hidden h-px bg-stone-200 md:block" />
+          <motion.div style={{ width: largeur }} className="absolute left-0 top-7 hidden h-px bg-gradient-to-r from-foret-600 via-or-400 to-or-500 md:block" />
+          <Cascade className="grid gap-10 md:grid-cols-3" pas={0.2}>
+            {ETAPES.map(({ icone: Icone, titre, texte }, i) => (
+              <Element key={titre} className="relative">
+                <div className="relative z-10 grid h-14 w-14 place-items-center rounded-2xl bg-foret-950 text-or-300 shadow-xl shadow-foret-950/20">
+                  <Icone size={22} />
+                </div>
+                <p className="mt-6 font-mono text-xs text-or-600">Étape 0{i + 1}</p>
+                <h3 className="mt-1 font-serif text-2xl font-bold text-foret-950">{titre}</h3>
+                <p className="mt-3 leading-relaxed text-stone-600">{texte}</p>
+              </Element>
+            ))}
+          </Cascade>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
+export default function LandingPage() {
+  const [stats, setStats] = useState(null)
+  const navigate = useNavigate()
+  const [numero, setNumero] = useState("")
+
+  useEffect(() => {
+    supabase.rpc("stats_publiques").then(({ data, error }) => {
+      if (!error && data) setStats(data)
+    })
+  }, [])
+
+  const verifier = (e) => {
+    e.preventDefault()
+    if (numero.trim()) navigate(`/verifier/${encodeURIComponent(numero.trim())}`)
+  }
+
+  return (
+    <PublicLayout transparent description="Registre officiel des tradipraticiens et herboristes certifiés du Burkina Faso. Annuaire, vérification des cartes de membre et produits labellisés.">
+      <Ouverture stats={stats} />
+
+      {/* ===== Bandeau défilant ===== */}
+      <div className="border-y border-or-300/20 bg-foret-900 py-5">
+        <Defilant
+          vitesse={45}
+          elements={[...SPECIALITES, "Biodiversité", "Éthique", "Traçabilité"].map((s) => (
+            <span key={s} className="flex items-center gap-10 whitespace-nowrap font-serif text-2xl italic text-foret-100/90 md:text-3xl">
+              {s} <Sparkles size={18} className="text-or-300" />
+            </span>
+          ))}
+        />
+      </div>
+
+      {/* ===== Scène 2 : manifeste ===== */}
+      <section id="manifeste" className="relative overflow-hidden bg-foret-950 py-32 md:py-44">
+        <Particules nombre={18} className="opacity-40" />
+        <div className="relative mx-auto max-w-5xl px-6">
+          <Reveal><p className="surtitre text-or-300">Notre engagement</p></Reveal>
+          <TexteAuScroll
+            className="mt-8 font-serif text-3xl leading-[1.25] text-white md:text-5xl md:leading-[1.2]"
+            texte="Depuis 2020, nous rassemblons celles et ceux qui soignent par les plantes pour *structurer *la *profession, *garantir *la *sécurité des patients et *protéger la biodiversité de notre pays."
+          />
+        </div>
+      </section>
+
+      {/* ===== Piliers ===== */}
+      <section className="relative mx-auto max-w-7xl px-6 py-28">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div className="max-w-2xl">
+            <Reveal><p className="surtitre">Nos piliers</p></Reveal>
+            <h2 className="titre-section mt-4 md:text-5xl"><MotsReveles texte="Allier la sagesse des anciens aux exigences d'aujourd'hui." /></h2>
+          </div>
+          <Reveal delai={0.2}><Link to="/a-propos" className="group inline-flex items-center gap-2 font-semibold text-foret-800">Notre histoire <ArrowRight size={16} className="transition group-hover:translate-x-1" /></Link></Reveal>
+        </div>
+
+        <Cascade className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {PILIERS.map(({ icone: Icone, titre, texte }, i) => (
+            <Element key={titre} whileHover={{ y: -8 }} className="group relative overflow-hidden rounded-3xl border border-stone-200 bg-white p-7 shadow-doux">
+              <div className="absolute inset-x-0 -bottom-24 h-48 rounded-full bg-or-300/0 blur-2xl transition duration-500 group-hover:bg-or-300/30" />
+              <span className="absolute right-6 top-5 font-serif text-5xl font-bold text-stone-100 transition group-hover:text-or-100">0{i + 1}</span>
+              <div className="relative grid h-12 w-12 place-items-center rounded-2xl bg-foret-50 text-foret-700 transition duration-500 group-hover:rotate-[-8deg] group-hover:bg-foret-900 group-hover:text-or-300">
+                <Icone size={22} />
+              </div>
+              <h3 className="relative mt-8 font-serif text-2xl font-bold text-foret-950">{titre}</h3>
+              <p className="relative mt-3 text-sm leading-relaxed text-stone-600">{texte}</p>
+            </Element>
+          ))}
+        </Cascade>
+      </section>
+
+      {/* ===== Communauté : images révélées ===== */}
+      <section className="mx-auto grid max-w-7xl items-center gap-12 px-6 pb-28 lg:grid-cols-2">
+        <div className="grid grid-cols-5 gap-4">
+          <ImageRevelee src={assembleeImage} alt="Assemblée de praticiens membres de la fédération" className="col-span-3 aspect-[4/5]" />
+          <div className="col-span-2 flex flex-col gap-4 pt-16">
+            <ImageRevelee src={cheminImage} alt="Allée boisée" className="aspect-square" />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              whileInView={{ opacity: 1, scale: 1 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.8, delay: 0.5, ease: EASE }}
+              className="rounded-3xl bg-or-400 p-5 text-foret-950"
+            >
+              <p className="font-serif text-4xl font-bold">13</p>
+              <p className="text-sm font-semibold">régions du Burkina Faso</p>
+            </motion.div>
+          </div>
+        </div>
+        <div>
+          <Reveal><p className="surtitre">Une communauté</p></Reveal>
+          <h2 className="titre-section mt-4 md:text-5xl"><MotsReveles texte="Un réseau national, des racines locales." /></h2>
+          <Reveal delai={0.2}>
+            <p className="mt-6 text-lg leading-relaxed text-stone-600">
+              Associations locales, réseaux régionaux et bureau national travaillent ensemble pour accompagner chaque
+              praticien : formation, encadrement, reconnaissance et défense du métier.
+            </p>
+          </Reveal>
+          <Reveal delai={0.3}>
+            <Link to="/annuaire" className="btn-primaire mt-8 px-6 py-3.5">Explorer l'annuaire <ArrowRight size={16} /></Link>
+          </Reveal>
+        </div>
+      </section>
+
+      <Parcours />
+
+      {/* ===== Vérification + boutique ===== */}
+      <section className="mx-auto grid max-w-7xl gap-6 px-6 py-28 lg:grid-cols-5">
+        <Reveal className="lg:col-span-3">
+          <div className="relative h-full overflow-hidden rounded-[2rem] bg-foret-950 p-8 text-white md:p-12">
+            <Particules nombre={14} className="opacity-50" />
+            <Botanique className="absolute -bottom-10 -right-16 h-[120%] opacity-20" />
+            <div className="relative">
+              <QrCode size={30} className="text-or-300" />
+              <h2 className="mt-6 font-serif text-3xl font-bold md:text-4xl">Un doute sur un praticien&nbsp;?</h2>
+              <p className="mt-3 max-w-md text-foret-200">Saisissez le numéro de sa carte ou scannez le QR code : le registre national vous répond en une seconde.</p>
+              <form onSubmit={verifier} className="mt-8 flex max-w-lg flex-col gap-2 rounded-2xl bg-white/5 p-1.5 ring-1 ring-white/10 backdrop-blur sm:flex-row">
+                <input
+                  value={numero}
+                  onChange={(e) => setNumero(e.target.value)}
+                  placeholder="FNSFTHS-2026-00012"
+                  className="w-full rounded-xl bg-transparent px-4 py-3 font-mono text-sm text-white placeholder:text-foret-400 outline-none"
+                  maxLength={40}
+                  aria-label="Numéro de carte"
+                />
+                <button className="btn-or shrink-0 rounded-xl">Vérifier</button>
+              </form>
             </div>
           </div>
-        </section>
-      </main>
+        </Reveal>
+        <Reveal delai={0.15} className="lg:col-span-2">
+          <Link to="/boutique" className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[2rem] border border-or-200 bg-gradient-to-br from-or-50 to-or-100 p-8 md:p-10">
+            <motion.div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-or-300/40 blur-2xl" animate={{ scale: [1, 1.2, 1] }} transition={{ duration: 6, repeat: Infinity }} />
+            <div className="relative">
+              <ShoppingBag size={30} className="text-or-700" />
+              <h2 className="mt-6 font-serif text-3xl font-bold text-foret-950">Produits labellisés</h2>
+              <p className="mt-3 text-stone-700">Tisanes, poudres, baumes : issus de membres certifiés et examinés par la fédération avant publication.</p>
+            </div>
+            <span className="relative mt-10 inline-flex items-center gap-2 font-semibold text-foret-900">
+              Découvrir la boutique <ArrowRight size={18} className="transition group-hover:translate-x-2" />
+            </span>
+          </Link>
+        </Reveal>
+      </section>
 
-      <PublicFooter />
-    </div>
+      {/* ===== Appel final ===== */}
+      <section className="px-6 pb-28">
+        <Reveal>
+          <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[2.5rem] bg-foret-950 px-8 py-20 text-center md:py-28">
+            <motion.div
+              className="absolute inset-[-50%] bg-[conic-gradient(from_0deg,transparent,rgba(250,204,21,.35),transparent_30%)]"
+              animate={{ rotate: 360 }}
+              transition={{ duration: 14, repeat: Infinity, ease: "linear" }}
+            />
+            <div className="absolute inset-[2px] rounded-[2.4rem] bg-foret-950" />
+            <Particules nombre={20} className="opacity-60" />
+            <div className="relative">
+              <p className="surtitre text-or-300">Adhésion</p>
+              <h2 className="mx-auto mt-5 max-w-3xl font-serif text-4xl font-bold leading-tight text-white md:text-6xl">
+                <MotsReveles texte="Rejoignez la fédération." />
+              </h2>
+              <p className="mx-auto mt-6 max-w-xl text-lg text-foret-200">
+                Carte de membre, visibilité dans l'annuaire national, formations et accompagnement de votre réseau régional.
+              </p>
+              <div className="mt-10 flex flex-wrap justify-center gap-4">
+                <Magnetique><Link to="/contact" className="inline-flex items-center gap-2 rounded-full bg-or-400 px-8 py-4 font-semibold text-foret-950">Demander mon adhésion <ArrowRight size={18} /></Link></Magnetique>
+                <Magnetique><a href={FEDERATION.telephoneLien} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-8 py-4 font-semibold text-white hover:bg-white/5">{FEDERATION.telephone}</a></Magnetique>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+      </section>
+    </PublicLayout>
   )
 }

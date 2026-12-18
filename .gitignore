@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Variables d environnement (ne jamais versionner)
+.env
+.env.*
+!.env.example
+
+# Rushes vidéo locaux (trop volumineux pour git)
+videos/

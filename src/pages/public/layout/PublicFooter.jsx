@@ -1,100 +1,51 @@
 import { Link } from "react-router-dom"
-import { Sprout, MapPin, Mail, Phone, ArrowRight } from "lucide-react"
+import { Phone, Mail, MapPin } from "lucide-react"
+import logo from "../../../assets/logo-trans.png"
+import { FEDERATION } from "../../../lib/constants"
 
 export default function PublicFooter() {
   return (
-    <footer className="bg-slate-950 text-slate-300 font-sans border-t border-slate-800">
-      <div className="max-w-7xl mx-auto py-16 px-6 lg:px-20 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
-        
-        {/* Colonne 1 : À propos */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-green-700 text-white flex items-center justify-center shadow-md">
-              <Sprout size={20} />
+    <footer className="bg-foret-950 text-foret-200">
+      <div className="mx-auto grid max-w-7xl gap-10 px-6 py-14 md:grid-cols-12">
+        <div className="md:col-span-5">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-white p-1.5"><img src={logo} alt="" className="h-12 w-12 object-contain" /></div>
+            <div>
+              <p className="font-serif text-xl font-bold text-white">FNSFTHS-BF</p>
+              <p className="text-[11px] uppercase tracking-[0.16em] text-or-300">Depuis {FEDERATION.creation}</p>
             </div>
-            <span className="font-serif font-bold text-lg text-white tracking-wide">FNSFTHS/BF</span>
           </div>
-          <p className="text-slate-400 text-sm leading-relaxed">
-            Fédération Nationale des Tradipraticiens et Herboristes de Santé du Burkina Faso. Structurer, sécuriser et valoriser la pharmacopée locale.
+          <p className="mt-5 max-w-md text-sm leading-relaxed text-foret-300">
+            {FEDERATION.nom}. Structurer, encadrer et valoriser la médecine traditionnelle au service de la santé des populations.
           </p>
         </div>
 
-        {/* Colonne 2 : Liens Rapides */}
-        <div>
-          <h4 className="font-semibold text-white mb-4 text-sm uppercase tracking-wider">Navigation</h4>
+        <div className="md:col-span-3">
+          <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-or-300">La fédération</p>
           <ul className="space-y-2.5 text-sm">
-            <li>
-              <Link to="/" className="text-slate-400 hover:text-green-400 transition flex items-center gap-2">
-                <span className="text-green-500">›</span> Accueil
-              </Link>
-            </li>
-            <li>
-              <Link to="/annuaire" className="text-slate-400 hover:text-green-400 transition flex items-center gap-2">
-                <span className="text-green-500">›</span> Annuaire des praticiens
-              </Link>
-            </li>
-            <li>
-              <Link to="/a-propos" className="text-slate-400 hover:text-green-400 transition flex items-center gap-2">
-                <span className="text-green-500">›</span> À propos de nous
-              </Link>
-            </li>
-            <li>
-              <Link to="/contact" className="text-slate-400 hover:text-green-400 transition flex items-center gap-2">
-                <span className="text-green-500">›</span> Nous contacter
-              </Link>
-            </li>
+            <li><Link to="/annuaire" className="hover:text-white">Annuaire officiel</Link></li>
+            <li><Link to="/boutique" className="hover:text-white">Produits labellisés</Link></li>
+            <li><Link to="/verifier" className="hover:text-white">Vérifier une carte de membre</Link></li>
+            <li><Link to="/a-propos" className="hover:text-white">À propos</Link></li>
+            <li><Link to="/contact" className="hover:text-white">Adhérer / Nous contacter</Link></li>
           </ul>
         </div>
 
-        {/* Colonne 3 : Domaines / Piliers */}
-        <div>
-          <h4 className="font-semibold text-white mb-4 text-sm uppercase tracking-wider">Nos Piliers</h4>
-          <ul className="space-y-2.5 text-sm text-slate-400">
-            <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span> Biodiversité & Écologie
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span> Modernisation & Sécurité
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span> Intégration Sanitaire
-            </li>
-            <li className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span> Encadrement & Éthique
-            </li>
+        <div className="md:col-span-4">
+          <p className="mb-4 text-xs font-bold uppercase tracking-[0.18em] text-or-300">Siège</p>
+          <ul className="space-y-3 text-sm">
+            <li className="flex items-start gap-3"><MapPin size={16} className="mt-0.5 text-or-300" /> {FEDERATION.siege}</li>
+            <li><a href={FEDERATION.telephoneLien} className="flex items-center gap-3 hover:text-white"><Phone size={16} className="text-or-300" /> {FEDERATION.telephone}</a></li>
+            <li><a href={`mailto:${FEDERATION.email}`} className="flex items-center gap-3 hover:text-white"><Mail size={16} className="text-or-300" /> {FEDERATION.email}</a></li>
           </ul>
         </div>
-
-        {/* Colonne 4 : Coordonnées de Contact */}
-        <div>
-          <h4 className="font-semibold text-white mb-4 text-sm uppercase tracking-wider">Contact Officiel</h4>
-          <ul className="space-y-3 text-sm text-slate-400">
-            <li className="flex items-start gap-3">
-              <MapPin size={18} className="text-green-500 flex-shrink-0 mt-0.5" />
-              <span>Ouagadougou, Burkina Faso</span>
-            </li>
-            <li className="flex items-center gap-3">
-              <Mail size={18} className="text-green-500 flex-shrink-0" />
-              <a href="mailto:contact@fnsfths-bf.org" className="hover:text-green-400 transition">
-                contact@fnsfths-bf.org
-              </a>
-            </li>
-            <li className="flex items-center gap-3">
-              <Phone size={18} className="text-green-500 flex-shrink-0" />
-              <span>+226 53 30 30</span>
-            </li>
-          </ul>
-        </div>
-
       </div>
-
-      {/* Barre de bas de page */}
-      <div className="border-t border-slate-900 bg-slate-950 py-6 px-6">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} FNSFTHS/BF. Tous droits réservés.</p>
-          <div className="flex gap-6">
-            <span className="hover:text-slate-400 transition cursor-pointer">Mentions légales</span>
-            <span className="hover:text-slate-400 transition cursor-pointer">Politique de confidentialité</span>
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-6 py-5 text-xs text-foret-400 sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} FNSFTHS-BF. Tous droits réservés.</p>
+          <div className="flex gap-5">
+            <Link to="/mentions-legales" className="hover:text-white">Mentions légales & données personnelles</Link>
+            <Link to="/login" className="hover:text-white">Espace membre</Link>
           </div>
         </div>
       </div>

@@ -1,164 +1,164 @@
 import { NavLink, useNavigate } from "react-router-dom"
-import { supabase } from "../../services/supabase"
-import {
-  LayoutDashboard,
-  Users,
-  Network,
-  Building2,
-  CreditCard,
-  Award,
-  FileText,
-  Settings,
-  LogOut,
-  X,
-  ShieldCheck
-} from "lucide-react"
+import { motion, AnimatePresence } from "motion/react"
+import { LogOut, X, ExternalLink, ChevronsLeft, Search } from "lucide-react"
+import { useAuth } from "../../context/AuthContext"
+import { ROLES, initiales } from "../../lib/constants"
+import { MENUS, LIEN_PARAMETRES } from "./menus"
+import logo from "../../assets/logo-trans.png"
 
-// Importez votre logo officiel FNSFTHS
-import logoFNSFTHS from "../../assets/logo-trans.png"
+const fondu = { initial: { opacity: 0, x: -6 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -6 }, transition: { duration: 0.18 } }
 
-function NavItem({ icon: Icon, label, to, onClick }) {
+function Pastille({ valeur, compact }) {
+  if (!valeur) return null
+  return compact ? (
+    <span className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-or-400 ring-2 ring-foret-950" />
+  ) : (
+    <span className="ml-auto rounded-full bg-or-400 px-1.5 py-px text-[10px] font-bold tabular-nums text-foret-950">{valeur > 99 ? "99+" : valeur}</span>
+  )
+}
+
+function Lien({ to, icon: Icone, label, fin, onClick, compact, compteur }) {
   return (
     <NavLink
       to={to}
+      end={fin}
       onClick={onClick}
+      title={compact ? label : undefined}
       className={({ isActive }) =>
-        `relative flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-bold transition-all group ${
-          isActive
-            ? "bg-green-600 text-white shadow-md shadow-green-600/25"
-            : "text-gray-600 hover:bg-gray-100/80 hover:text-gray-900"
+        `group relative flex items-center gap-3 rounded-xl py-2.5 text-[13px] font-medium transition-colors ${compact ? "justify-center px-0" : "px-3"} ${
+          isActive ? "text-white" : "text-foret-200/70 hover:text-white"
         }`
       }
     >
       {({ isActive }) => (
         <>
-          <Icon size={17} className={`transition-transform duration-200 group-hover:scale-110 ${isActive ? "text-white" : "text-gray-500"}`} />
-          <span className="tracking-wide truncate">{label}</span>
           {isActive && (
-            <span className="absolute right-2 w-1.5 h-4 bg-white/40 rounded-full" />
+            <motion.span
+              layoutId="sidebar-actif"
+              className="absolute inset-0 rounded-xl bg-gradient-to-r from-white/[0.13] to-white/[0.04] ring-1 ring-white/10"
+              transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            >
+              <span className="absolute -left-3 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-or-400 shadow-[0_0_12px_rgba(250,204,21,.8)]" />
+            </motion.span>
           )}
+          <span className="absolute inset-0 rounded-xl bg-white/0 transition group-hover:bg-white/[0.04]" />
+          <Icone size={18} className={`relative shrink-0 transition ${isActive ? "text-or-300" : "text-foret-300/60 group-hover:text-foret-100"}`} />
+          <AnimatePresence initial={false}>
+            {!compact && <motion.span {...fondu} className="relative truncate">{label}</motion.span>}
+          </AnimatePresence>
+          <Pastille valeur={compteur} compact={compact} />
         </>
       )}
     </NavLink>
   )
 }
 
-export default function Sidebar({ role, onClose }) {
+export default function Sidebar({ onClose, compact = false, onBasculer, compteurs = {}, onRecherche }) {
+  const { role, organisation, user, deconnexion } = useAuth()
   const navigate = useNavigate()
-  const safeRole = (role || "").toLowerCase()
+  const sections = MENUS[role] || []
+  const nom = organisation?.responsable_nom || organisation?.nom || user?.email || "Compte"
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut()
-    navigate("/")
+  const sortir = async () => {
+    await deconnexion()
+    navigate("/login")
   }
-
-  const getRoleBadgeInfo = () => {
-    switch (safeRole) {
-      case "admin_federation":
-        return { label: "Administration Fédération", color: "bg-red-50 text-red-700 border-red-200" }
-      case "reseau":
-        return { label: "Espace Réseau", color: "bg-amber-50 text-amber-700 border-amber-200" }
-      case "association":
-        return { label: "Espace Association", color: "bg-blue-50 text-blue-700 border-blue-200" }
-      default:
-        return { label: "Utilisateur", color: "bg-gray-50 text-gray-700 border-gray-200" }
-    }
-  }
-
-  const roleInfo = getRoleBadgeInfo()
 
   return (
-    <aside className="h-full w-64 bg-white border-r border-gray-200/80 shadow-xs flex flex-col relative shrink-0 select-none overflow-hidden">
-      
-      {/* ================= BOUTON FERMETURE MOBILE ================= */}
-      {onClose && (
-        <button
-          onClick={onClose}
-          className="md:hidden absolute top-4 right-4 p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 rounded-xl transition-colors"
-          aria-label="Fermer le menu"
-        >
-          <X size={20} />
-        </button>
-      )}
+    <aside className="relative flex h-full flex-col overflow-hidden bg-foret-950 text-white">
+      {/* Décor */}
+      <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-or-400/15 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-32 -left-20 h-72 w-72 rounded-full bg-foret-500/20 blur-3xl" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,.06)_1px,transparent_1px)] bg-[size:18px_18px] [mask-image:linear-gradient(to_bottom,black,transparent_40%)]" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-white/0 via-white/10 to-white/0" />
 
-      {/* ================= HEADER AVEC LOGO & MARQUE ================= */}
-      <div className="p-4 border-b border-gray-100 flex flex-col justify-center shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-green-50 border border-green-200 flex items-center justify-center p-1 shadow-xs shrink-0">
-            <img 
-              src={logoFNSFTHS} 
-              alt="Logo FNSFTHS" 
-              className="w-full h-full object-contain" 
-            />
-          </div>
-          <div className="overflow-hidden">
-            <h1 className="text-sm font-extrabold text-gray-900 tracking-tight truncate">
-              FNSFTHS-BF
-            </h1>
-            <p className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">
-              Gestion Officielle
-            </p>
-          </div>
-        </div>
+      <button onClick={onClose} className="absolute right-3 top-5 z-10 rounded-lg p-2 text-foret-300 hover:bg-white/10 md:hidden" aria-label="Fermer le menu">
+        <X size={18} />
+      </button>
 
-        {/* Badge de Rôle Pro */}
-        <div className={`mt-3 px-2.5 py-1 rounded-lg border text-[10px] font-bold flex items-center gap-1.5 shadow-2xs ${roleInfo.color}`}>
-          <ShieldCheck size={13} className="shrink-0" />
-          <span className="truncate">{roleInfo.label}</span>
-        </div>
+      {/* Marque */}
+      <div className={`relative flex items-center gap-3 pb-4 pt-6 ${compact ? "justify-center px-3" : "px-5"}`}>
+        <motion.div whileHover={{ rotate: -6, scale: 1.05 }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-lg shadow-black/30">
+          <img src={logo} alt="Logo FNSFTHS-BF" className="h-full w-full object-contain" />
+        </motion.div>
+        <AnimatePresence initial={false}>
+          {!compact && (
+            <motion.div {...fondu} className="min-w-0">
+              <p className="font-serif text-lg font-bold leading-none">FNSFTHS-BF</p>
+              <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-or-300/90">Plateforme officielle</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* ================= LIENS DE NAVIGATION (SANS SCROLL) ================= */}
-      <nav className="flex-1 px-3 py-2 space-y-1 flex flex-col justify-around shrink-0 overflow-hidden">
-        {/* ADMIN FÉDÉRATION */}
-        {safeRole === "admin_federation" && (
-          <>
-            <div className="px-2 text-[9px] font-extrabold text-gray-400 uppercase tracking-wider">Principal</div>
-            <NavItem to="/admin" icon={LayoutDashboard} label="Dashboard" onClick={onClose} />
-            <NavItem to="/admin/praticiens" icon={Users} label="Praticiens" onClick={onClose} />
-            
-            <div className="px-2 pt-1 text-[9px] font-extrabold text-gray-400 uppercase tracking-wider">Structure</div>
-            <NavItem to="/admin/reseaux" icon={Network} label="Réseaux" onClick={onClose} />
-            <NavItem to="/admin/associations" icon={Building2} label="Associations" onClick={onClose} />
-            
-            <div className="px-2 pt-1 text-[9px] font-extrabold text-gray-400 uppercase tracking-wider">Documents</div>
-            <NavItem to="/admin/praticiens/carte" icon={CreditCard} label="Cartes FNSTHS" onClick={onClose} />
-            <NavItem to="/admin/attestations" icon={Award} label="Attestations" onClick={onClose} />
-            <NavItem to="/admin/lettres" icon={FileText} label="Lettres Administratives" onClick={onClose} />
-          </>
-        )}
+      {/* Recherche */}
+      <div className={`relative pb-3 ${compact ? "px-3" : "px-4"}`}>
+        <button
+          onClick={onRecherche}
+          title={compact ? "Rechercher (Ctrl K)" : undefined}
+          className={`flex w-full items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.04] py-2 text-[13px] text-foret-300 transition hover:border-white/20 hover:bg-white/[0.07] ${compact ? "justify-center px-0" : "px-3"}`}
+        >
+          <Search size={15} />
+          {!compact && (
+            <>
+              <span>Rechercher…</span>
+              <kbd className="ml-auto rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 font-sans text-[10px] text-foret-300">Ctrl K</kbd>
+            </>
+          )}
+        </button>
+      </div>
 
-        {/* RÉSEAU */}
-        {safeRole === "reseau" && (
-          <>
-            <div className="px-2 text-[9px] font-extrabold text-gray-400 uppercase tracking-wider">Espace Réseau</div>
-            <NavItem to="/reseau" icon={LayoutDashboard} label="Dashboard" onClick={onClose} />
-            <NavItem to="/reseau/associations" icon={Building2} label="Mes associations" onClick={onClose} />
-            <NavItem to="/reseau/praticiens" icon={Users} label="Mes praticiens" onClick={onClose} />
-          </>
-        )}
-
-        {/* ASSOCIATION */}
-        {safeRole === "association" && (
-          <>
-            <div className="px-2 text-[9px] font-extrabold text-gray-400 uppercase tracking-wider">Espace Association</div>
-            <NavItem to="/association" icon={LayoutDashboard} label="Dashboard" onClick={onClose} />
-            <NavItem to="/association/praticiens" icon={Users} label="Praticiens" onClick={onClose} />
-          </>
-        )}
+      {/* Navigation */}
+      <nav className={`relative flex-1 space-y-5 overflow-y-auto overflow-x-hidden pb-4 pt-2 [scrollbar-width:none] ${compact ? "px-3" : "px-4"}`}>
+        {sections.map((s) => (
+          <div key={s.titre}>
+            {compact ? (
+              <div className="mx-auto mb-2 h-px w-6 bg-white/10" />
+            ) : (
+              <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-foret-400/80">{s.titre}</p>
+            )}
+            <div className="space-y-0.5">
+              {s.liens.map((l) => <Lien key={l.to} {...l} compteur={compteurs[l.compteur]} compact={compact} onClick={onClose} />)}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      {/* ================= FOOTER / PARAMÈTRES & DÉCONNEXION ================= */}
-      <div className="p-3 border-t border-gray-100 space-y-1 bg-gray-50/50 shrink-0">
-        <NavItem to="/settings" icon={Settings} label="Paramètres" onClick={onClose} />
+      {/* Pied : compte */}
+      <div className={`relative border-t border-white/10 pt-3 ${compact ? "px-3 pb-3" : "px-4 pb-4"}`}>
+        <div className="space-y-0.5">
+          <a href="/" target="_blank" rel="noopener" title={compact ? "Voir le site public" : undefined} className={`flex items-center gap-3 rounded-xl py-2 text-[13px] text-foret-200/70 hover:bg-white/5 hover:text-white ${compact ? "justify-center" : "px-3"}`}>
+            <ExternalLink size={17} className="shrink-0 text-foret-300/60" /> {!compact && "Voir le site public"}
+          </a>
+          <Lien {...LIEN_PARAMETRES} compact={compact} onClick={onClose} />
+        </div>
 
-        <button
-          onClick={handleLogout}
-          className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-xs font-bold text-red-600 hover:bg-red-50/80 transition-all text-left group"
-        >
-          <LogOut size={17} className="transition-transform duration-200 group-hover:-translate-x-0.5" />
-          <span>Déconnexion</span>
-        </button>
+        <div className={`mt-3 flex items-center gap-3 rounded-2xl bg-white/[0.05] p-2 ring-1 ring-white/10 ${compact ? "flex-col" : ""}`}>
+          <div className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-or-300 to-or-500 text-xs font-bold text-foret-950">
+            {initiales(...nom.split(" ").slice(0, 2).reverse())}
+            <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-foret-950" />
+          </div>
+          {!compact && (
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px] font-semibold">{organisation?.nom || user?.email}</p>
+              <p className="truncate text-[11px] text-foret-300">{ROLES[role]?.label || "Compte"}</p>
+            </div>
+          )}
+          <button onClick={sortir} title="Déconnexion" aria-label="Déconnexion" className="rounded-lg p-2 text-foret-300 transition hover:bg-red-500/15 hover:text-red-300">
+            <LogOut size={16} />
+          </button>
+        </div>
+
+        {onBasculer && (
+          <button
+            onClick={onBasculer}
+            className="mt-2 hidden w-full items-center justify-center gap-2 rounded-lg py-1.5 text-[11px] text-foret-400 transition hover:text-foret-100 md:flex"
+            aria-label={compact ? "Déplier le menu" : "Replier le menu"}
+          >
+            <ChevronsLeft size={14} className={`transition-transform duration-300 ${compact ? "rotate-180" : ""}`} />
+            {!compact && "Replier"}
+          </button>
+        )}
       </div>
     </aside>
   )
