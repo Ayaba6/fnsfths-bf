@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { motion, AnimatePresence } from "motion/react"
-import { Menu, Search, Bell, ChevronRight, CalendarDays } from "lucide-react"
+import { Menu, Search, Bell, ChevronRight, CalendarDays, ChevronLeft, Globe } from "lucide-react"
 import Sidebar from "./Sidebar"
 import Recherche from "./Recherche"
 import { pageCourante, liensDuRole } from "./menus"
@@ -10,7 +10,7 @@ import { useAuth } from "../../context/AuthContext"
 import { ROLES } from "../../lib/constants"
 import logo from "../../assets/logo-trans.png"
 
-const LARGEUR = { normal: 280, compact: 84 }
+const LARGEUR = { normal: 244, compact: 64 }
 
 function Notifications({ compteurs, role }) {
   const [ouvert, setOuvert] = useState(false)
@@ -107,7 +107,16 @@ export default function Layout({ children }) {
         initial={false}
         transition={{ type: "spring", stiffness: 300, damping: 32 }}
       >
-        <Sidebar compact={compact} onBasculer={() => setCompact(!compact)} compteurs={compteurs} onRecherche={() => setRecherche(true)} />
+        <Sidebar compact={compact} compteurs={compteurs} onRecherche={() => setRecherche(true)} />
+        {/* Repli : simple icône posée sur le bord droit */}
+        <button
+          onClick={() => setCompact(!compact)}
+          title={compact ? "Déplier le menu" : "Replier le menu"}
+          aria-label={compact ? "Déplier le menu" : "Replier le menu"}
+          className="absolute -right-3 top-7 z-10 grid h-6 w-6 place-items-center rounded-full bg-white text-foret-800 shadow-md ring-1 ring-stone-200 transition hover:scale-110 hover:bg-or-300 hover:text-foret-950"
+        >
+          <ChevronLeft size={14} className={`transition-transform duration-300 ${compact ? "rotate-180" : ""}`} />
+        </button>
       </motion.div>
 
       {/* Menu latéral, mobile */}
@@ -122,7 +131,7 @@ export default function Layout({ children }) {
               onClick={() => setOuvert(false)}
             />
             <motion.div
-              className="no-print fixed inset-y-0 left-0 z-50 w-[280px] md:hidden"
+              className="no-print fixed inset-y-0 left-0 z-50 w-[260px] md:hidden"
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
@@ -171,6 +180,16 @@ export default function Layout({ children }) {
                 <span className="hidden pr-6 lg:inline">Rechercher…</span>
                 <kbd className="hidden rounded border border-stone-200 px-1 text-[10px] lg:inline">Ctrl K</kbd>
               </button>
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener"
+                title="Voir le site public"
+                aria-label="Voir le site public"
+                className="grid h-10 w-10 place-items-center rounded-xl text-stone-500 transition hover:bg-stone-100 hover:text-foret-700"
+              >
+                <Globe size={19} />
+              </a>
               <Notifications compteurs={compteurs} role={role} />
             </div>
           </div>
